@@ -42,5 +42,5 @@ Signing secrets are excluded from Git (`*.jks`, `*.keystore`, `android/key.prope
 - [x] Verified signed release APK (`build/app/outputs/flutter-apk/app-release.apk`) and signed release AAB (`build/app/outputs/bundle/release/app-release.aab`) via `apksigner verify` and `aapt2 dump permissions`
 - [x] Verified on-device integration test (`integration_test/app_workflow_test.dart`) and live release APK install/launch on physical Android device (`SM G781B`, `RZCRC01XY7E`)
 - [x] Privacy Policy & Data Safety documentation prepared
-- [ ] Capture phone & tablet store listing screenshots from release build
-- [ ] Complete Play Console content rating, target audience, and internal testing track upload (manual step — never auto-published)
+- [x] Capture phone store listing screenshots (`store_assets/screenshots/`), `512×512` icon (`store_assets/icon_512x512.png`), `1024×500` feature graphic (`store_assets/feature_graphic_1024x500.png`), HTML Privacy Policy (`docs/privacy.html`), and Play Console submission guide (`store_assets/PLAY_STORE_LISTING.md`)
+- [ ] Host `docs/privacy.html` at a public HTTPS URL and complete manual Play Console account submission / closed testing track upload (`build/app/outputs/bundle/release/app-release.aab`)

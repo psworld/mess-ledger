@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — Mess Ledger</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --accent: #0f766e;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120;
+        --card: #111827;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --border: #1e293b;
+      }
+    }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    main {
+      max-width: 760px;
+      margin: 2rem auto;
+      padding: 2rem;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+    }
+    h1 { color: var(--accent); margin-top: 0; }
+    h2 { margin-top: 1.75rem; font-size: 1.15rem; }
+    .meta { color: var(--muted); font-size: 0.95rem; margin-bottom: 1.5rem; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Privacy Policy — Mess Ledger</h1>
+    <p class="meta"><strong>Effective Date:</strong> December 12, 2026 • <strong>Package ID:</strong> <code>com.messledger.app</code></p>
+
+    <h2>1. Offline-Only Design</h2>
+    <p>
+      <strong>Mess Ledger</strong> is a strictly offline Android application. It does not connect to any developer-operated server,
+      cloud database, analytics service, advertising SDK, or remote crash-reporting service. Release builds explicitly remove the Android
+      <code>INTERNET</code> permission.
+    </p>
+
+    <h2>2. Data Stored Locally on Your Device</h2>
+    <p>All application data stays exclusively on your device inside a local SQLite database and local preferences:</p>
+    <ul>
+      <li>Mess profiles, food categories, menu items, individual price history, and fixed-price meal packages.</li>
+      <li>Personal meal consumption transactions, timestamps, notes, and local audit logs.</li>
+      <li>Mess bill reconciliation records, payment entries, and monthly budgets.</li>
+    </ul>
+    <p>No account registration, login, phone number, or email address is required.</p>
+
+    <h2>3. Manual Offline Menu Sharing (<code>.messmenu</code> &amp; QR)</h2>
+    <p>
+      When you explicitly choose <strong>Export / Share Menu</strong>, Mess Ledger creates a <code>.messmenu</code> package or QR code
+      containing only mess metadata, categories, items, prices, and meal packages (plus an optional creator label and local Ed25519
+      signing fingerprint if enabled). Personal consumption transactions, bill reconciliations, payments, and budgets are
+      <strong>never</strong> included in shared menu exports.
+    </p>
+    <p>
+      Sending a <code>.messmenu</code> file via Android Sharesheet, Bluetooth, or a file-sharing app you select is handled locally
+      by your operating system and chosen transfer app.
+    </p>
+
+    <h2>4. Local Backups &amp; Exports</h2>
+    <p>
+      Complete <code>.messledger</code> backups (optionally password-encrypted using AES-256-GCM + PBKDF2-SHA256), CSV exports, and PDF
+      reports are written only to local locations you pick via Android Storage Access Framework or passed to your chosen local share
+      target. Android automatic cloud backup is disabled (<code>android:allowBackup="false"</code>). Lost backup passwords cannot be
+      recovered by the application.
+    </p>
+
+    <h2>5. Optional Device Permissions</h2>
+    <ul>
+      <li><strong>Camera (<code>CAMERA</code>):</strong> Used only when you scan a menu QR code.</li>
+      <li><strong>Notifications (<code>POST_NOTIFICATIONS</code>):</strong> Used only for local on-device budget alerts.</li>
+      <li><strong>Biometrics / Device Lock (<code>USE_BIOMETRIC</code>):</strong> Used only if you enable App Lock in Settings.</li>
+    </ul>
+  </main>
+</body>
+</html>
