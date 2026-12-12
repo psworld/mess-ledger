@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Minimal ledger page + rupee/check motif -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M32,24h36l10,10v50c0,2.2 -1.8,4 -4,4H32c-2.2,0 -4,-1.8 -4,-4V28C28,25.8 29.8,24 32,24z" />
+    <path
+        android:fillColor="#CCFBF1"
+        android:pathData="M68,24v10h10z" />
+    <path
+        android:fillColor="#0F766E"
+        android:pathData="M38,44h28v4H38zM38,54h28v4H38zM38,64h18v4H38z" />
+    <path
+        android:fillColor="#0D9488"
+        android:pathData="M56,69l5,5 11,-11 -3,-3 -8,8 -2,-2z" />
+</vector>
