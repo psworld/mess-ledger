@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mess_ledger/core/database/app_database.dart';
+import 'package:mess_ledger/core/database/sample_menu_seeder.dart';
 import 'package:mess_ledger/core/widgets/confirm_dialog.dart';
 import 'package:mess_ledger/core/widgets/empty_state.dart';
 import 'package:mess_ledger/features/messes/presentation/mess_controller.dart';
@@ -21,6 +22,32 @@ class MessManagementScreen extends StatelessWidget {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Manage Messes'),
+          actions: [
+            PopupMenuButton<String>(
+              onSelected: (action) async {
+                if (action == 'seed_sample') {
+                  final db = context.read<AppDatabase>();
+                  final messCtrl = context.read<MessController>();
+                  final mess = await SampleMenuSeeder.seedPyarChandMess(db);
+                  await messCtrl.selectMess(mess.id);
+                  await messCtrl.refreshNow();
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Added Pyar Chand Mess sample menu.'),
+                      ),
+                    );
+                  }
+                }
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: 'seed_sample',
+                  child: Text('Load Sample: Pyar Chand Mess'),
+                ),
+              ],
+            ),
+          ],
           bottom: TabBar(
             tabs: [
               Tab(text: 'Active (${active.length})'),
