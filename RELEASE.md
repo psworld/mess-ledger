@@ -40,7 +40,7 @@ Signing secrets are excluded from Git (`*.jks`, `*.keystore`, `android/key.prope
 - [x] `INTERNET` permission absent from merged release manifest
 - [x] Release signing configured with R8 shrinking/minification (`isMinifyEnabled = true`, `isShrinkResources = true`)
 - [x] Verified signed release APK (`build/app/outputs/flutter-apk/app-release.apk`) and signed release AAB (`build/app/outputs/bundle/release/app-release.aab`) via `apksigner verify` and `aapt2 dump permissions`
+- [x] Verified on-device integration test (`integration_test/app_workflow_test.dart`) and live release APK install/launch on physical Android device (`SM G781B`, `RZCRC01XY7E`)
 - [x] Privacy Policy & Data Safety documentation prepared
-- [ ] Run interactive on-device / airplane-mode QA on a physical Android device or AVD with an installed system image
 - [ ] Capture phone & tablet store listing screenshots from release build
 - [ ] Complete Play Console content rating, target audience, and internal testing track upload (manual step — never auto-published)

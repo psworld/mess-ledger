@@ -13,8 +13,8 @@
 
 ## Verification Notes
 
-- `flutter analyze` and `flutter test` execute all unit, database, migration, sharing, backup/export, 10k-row performance, widget, and 16-step lifecycle tests cleanly.
-- On the local build machine, `Pixel_3a_API_34_extension_level_7_x86_64` had no installed x86_64 system image and no physical Android device was attached, so interactive on-device emulator testing (`flutter test integration_test/app_workflow_test.dart -d <device-id>`) remains to be executed on a device or AVD with an installed system image.
+- `flutter analyze` and `flutter test` execute all unit, database, migration, sharing, backup/export, 10k-row performance, widget, and 16-step lifecycle tests cleanly (21 tests passed).
+- `flutter test integration_test/app_workflow_test.dart -d RZCRC01XY7E` passed on physical device `SM G781B` (Android 13, API 33), and `build\app\outputs\flutter-apk\app-release.apk` installed and launched cleanly (`com.messledger.app`, `versionCode=1`, `targetSdk=36`, no `android.permission.INTERNET`).
 
 ## Commands
 
