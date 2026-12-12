@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mess_ledger/app/app.dart';
 import 'package:mess_ledger/core/database/app_database.dart';
+import 'package:mess_ledger/core/database/daos/consumption_dao.dart';
 import 'package:mess_ledger/core/security/signing_service.dart';
 import 'package:mess_ledger/core/sharing/menu_sharing_service.dart';
 import 'package:mess_ledger/core/utilities/timezone_helper.dart';
@@ -310,6 +311,90 @@ void main() {
     await tester.tap(find.text('Import Menu'));
     await pumpUntilFound(tester, find.text('Imported "Hostel C Mess" (Revision 1).'));
     expect(find.text('Tea'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.runAsync(() => db.close());
+  });
+
+  testWidgets(
+      'History grouping by Week, Month, and Mess displays full date on entries while Date grouping shows time only',
+      (tester) async {
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+
+    final consumedUtc = DateTime.now().toUtc().millisecondsSinceEpoch;
+    final expectedDate = TimezoneHelper.formatDate(
+      consumedUtc,
+      'Asia/Kolkata',
+      pattern: 'dd MMM yyyy',
+    );
+    final expectedDateTime = TimezoneHelper.formatDateTime(
+      consumedUtc,
+      'Asia/Kolkata',
+      datePattern: 'dd MMM yyyy',
+      use24Hour: false,
+    );
+
+    await tester.runAsync(() async {
+      final mess = await db.messDao.createMess(name: 'Pyar Chand Mess');
+      final cat = await db.menuDao.createCategory(messId: mess.id, name: 'Breakfast');
+      final tea = await db.menuDao.createMenuItem(
+        messId: mess.id,
+        categoryId: cat.id,
+        itemName: 'Tea',
+        defaultUnit: 'cup',
+        initialPriceInPaise: 1000,
+      );
+      await db.consumptionDao.recordBatchConsumption(
+        messId: mess.id,
+        consumedAtUtc: consumedUtc,
+        batchIdempotencyKey: 'hist-group-test-1',
+        items: [IndividualConsumptionInput(menuItemId: tea.id, quantityMilli: 1000)],
+      );
+    });
+
+    await tester.pumpWidget(
+      MessLedgerApp(
+        database: db,
+        sharedPreferences: prefs,
+        enableAppLockGate: false,
+      ),
+    );
+    await pumpUntilFound(tester, find.text('Pyar Chand Mess'));
+
+    await tester.tap(find.text('History').last);
+    await pumpUntilFound(tester, find.textContaining('Tea × 1'));
+
+    // Default grouping is By Date -> entry subtitle shows time only, not full date+time.
+    expect(find.textContaining(expectedDateTime), findsNothing);
+
+    // Switch to By Week -> entry subtitle shows full date + time.
+    await tester.tap(find.text('By Date'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('By Week').last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining(expectedDateTime), findsOneWidget);
+    expect(find.textContaining(expectedDate), findsWidgets);
+
+    // Switch to By Month -> entry subtitle still shows full date + time.
+    await tester.tap(find.text('By Week'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('By Month').last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining(expectedDateTime), findsOneWidget);
+
+    // Switch to By Mess -> entry subtitle still shows full date + time.
+    await tester.tap(find.text('By Month'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('By Mess').last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining(expectedDateTime), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 150));

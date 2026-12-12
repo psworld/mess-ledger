@@ -591,6 +591,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                     _HistoryRow(
                                       tx: group.transactions[i],
                                       mess: messMap[group.transactions[i].messId],
+                                      showFullDate: _groupBy != HistoryGroupBy.date,
                                       onTap: () {
                                         final mess = messMap[group.transactions[i].messId];
                                         showTransactionDetailSheet(
@@ -622,11 +623,13 @@ class _HistoryRow extends StatelessWidget {
   const _HistoryRow({
     required this.tx,
     required this.mess,
+    required this.showFullDate,
     required this.onTap,
   });
 
   final ConsumptionTransaction tx;
   final Mess? mess;
+  final bool showFullDate;
   final VoidCallback onTap;
 
   @override
@@ -634,11 +637,18 @@ class _HistoryRow extends StatelessWidget {
     final prefs = context.watch<PreferencesService>();
     final status = TransactionStatus.fromDb(tx.transactionStatus);
     final isInactive = status != TransactionStatus.active;
-    final timeStr = TimezoneHelper.formatTime(
-      tx.consumedAtUtc,
-      tx.localTimezone,
-      use24Hour: prefs.use24Hour,
-    );
+    final timestampStr = showFullDate
+        ? TimezoneHelper.formatDateTime(
+            tx.consumedAtUtc,
+            tx.localTimezone,
+            datePattern: prefs.dateFormat,
+            use24Hour: prefs.use24Hour,
+          )
+        : TimezoneHelper.formatTime(
+            tx.consumedAtUtc,
+            tx.localTimezone,
+            use24Hour: prefs.use24Hour,
+          );
 
     return ListTile(
       onTap: onTap,
@@ -651,7 +661,7 @@ class _HistoryRow extends StatelessWidget {
       ),
       subtitle: Text(
         [
-          timeStr,
+          timestampStr,
           if (tx.mealSessionNameSnapshot != null) tx.mealSessionNameSnapshot!,
           if (mess != null) mess!.name,
           if (isInactive) status.label,
