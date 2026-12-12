@@ -30,9 +30,11 @@
 
 ## Download & Install (Android)
 
-- **One-Tap Smart Download (Recommended):** Open **[https://psworld.github.io/mess-ledger/](https://psworld.github.io/mess-ledger/)** on your phone — it automatically detects your Android architecture and gives you one download button (with fallback to all APKs).
-- **Direct GitHub Releases:** Browse APKs and `SHA256SUMS.txt` on **[Releases](https://github.com/psworld/mess-ledger/releases/latest)**.
-- **Automatic Updates via Obtainium:** Install [Obtainium](https://obtainium.imranr.dev/), tap **Add App (+)**, and paste `https://github.com/psworld/mess-ledger`.
+1. Open **[Releases](https://github.com/psworld/mess-ledger/releases/latest)**.
+2. **Which APK should I download?**
+   - **Most modern Android phones:** download `mess-ledger-v1.0.0-arm64-v8a.apk` (~30 MB).
+   - **If you face any installation issue (or have an older phone):** download `mess-ledger-v1.0.0-universal.apk` (~83.5 MB).
+3. *(Optional automatic updates)* Add `https://github.com/psworld/mess-ledger` to [Obtainium](https://obtainium.imranr.dev/).
 
 ## Development Setup
 
