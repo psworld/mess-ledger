@@ -9,6 +9,7 @@ import 'package:mess_ledger/core/database/enums.dart';
 import 'package:mess_ledger/core/security/signing_service.dart';
 import 'package:mess_ledger/core/sharing/menu_sharing_service.dart';
 import 'package:mess_ledger/core/utilities/timezone_helper.dart';
+import 'package:mess_ledger/core/widgets/confirm_dialog.dart';
 import 'package:mess_ledger/features/messes/presentation/mess_controller.dart';
 import 'package:mess_ledger/features/sharing/presentation/qr_scanner_screen.dart';
 import 'package:path/path.dart' as p;
@@ -222,28 +223,30 @@ class _SharingScreenState extends State<SharingScreen> {
     final ctrl = TextEditingController();
     final raw = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Paste Menu JSON / QR Payload'),
-        content: TextField(
-          controller: ctrl,
-          maxLines: 6,
-          decoration: const InputDecoration(
-            hintText: 'Paste JSON bundle or MLM1:... string',
+      builder: (ctx) => ManagedDialogScope(
+        onDispose: ctrl.dispose,
+        child: AlertDialog(
+          title: const Text('Paste Menu JSON / QR Payload'),
+          content: TextField(
+            controller: ctrl,
+            maxLines: 6,
+            decoration: const InputDecoration(
+              hintText: 'Paste JSON bundle or MLM1:... string',
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(ctrl.text),
+              child: const Text('Preview'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(ctrl.text),
-            child: const Text('Preview'),
-          ),
-        ],
       ),
     );
-    ctrl.dispose();
     if (raw == null || raw.trim().isEmpty || !mounted) return;
     setState(() => _busy = true);
     try {

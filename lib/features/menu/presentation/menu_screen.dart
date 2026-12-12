@@ -5,6 +5,7 @@ import 'package:mess_ledger/core/database/daos/meal_package_dao.dart';
 import 'package:mess_ledger/core/database/daos/menu_dao.dart';
 import 'package:mess_ledger/core/utilities/money_math.dart';
 import 'package:mess_ledger/core/utilities/timezone_helper.dart';
+import 'package:mess_ledger/core/widgets/confirm_dialog.dart';
 import 'package:mess_ledger/core/widgets/currency_text.dart';
 import 'package:mess_ledger/core/widgets/empty_state.dart';
 import 'package:mess_ledger/core/widgets/mess_switcher_bar.dart';
@@ -83,40 +84,47 @@ class _MenuScreenState extends State<MenuScreen> {
 
   Future<void> _cloneMess(Mess mess) async {
     final nameCtrl = TextEditingController(text: '${mess.name} (My Copy)');
-    final ok = await showDialog<bool>(
+    final clonedName = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Clone as My Own Mess'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Creates a separate editable copy of this menu with its own identity.',
+      builder: (ctx) => ManagedDialogScope(
+        onDispose: nameCtrl.dispose,
+        child: AlertDialog(
+          title: const Text('Clone as My Own Mess'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Creates a separate editable copy of this menu with its own identity.',
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(labelText: 'Mess Name'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(null),
+              child: const Text('Cancel'),
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: nameCtrl,
-              decoration: const InputDecoration(labelText: 'Mess Name'),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(nameCtrl.text),
+              child: const Text('Clone'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Clone'),
-          ),
-        ],
       ),
     );
-    if (ok == true && mounted) {
-      await context.read<MessController>().cloneImportedMess(mess.id, nameCtrl.text);
+    if (clonedName != null && mounted) {
+      await context.read<MessController>().cloneImportedMess(mess.id, clonedName);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Cloned "${clonedName.trim()}" as editable mess.')),
+        );
+      }
     }
-    nameCtrl.dispose();
   }
 
   @override
@@ -151,6 +159,11 @@ class _MenuScreenState extends State<MenuScreen> {
               } else if (action == 'add_category' && mess != null) {
                 if (await showCategoryFormDialog(context, messId: mess.id)) {
                   _refresh();
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Category added to menu.')),
+                    );
+                  }
                 }
               }
             },
@@ -182,6 +195,11 @@ class _MenuScreenState extends State<MenuScreen> {
                     items: snapshot.items.where((e) => e.item.isActive).toList(),
                   )) {
                     _refresh();
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Meal package saved.')),
+                      );
+                    }
                   }
                 } else {
                   if (snapshot.categories.isEmpty) {
@@ -189,6 +207,9 @@ class _MenuScreenState extends State<MenuScreen> {
                         await showCategoryFormDialog(context, messId: mess.id);
                     if (!createdCat || !context.mounted) return;
                     _refresh();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Category added to menu.')),
+                    );
                     return;
                   }
                   if (await showMenuItemFormDialog(
@@ -198,6 +219,11 @@ class _MenuScreenState extends State<MenuScreen> {
                         snapshot.categories.where((c) => !c.isArchived).toList(),
                   )) {
                     _refresh();
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Menu item added.')),
+                      );
+                    }
                   }
                 }
               },
@@ -533,6 +559,11 @@ class _ItemsView extends StatelessWidget {
                           if (categories.isEmpty) {
                             if (await showCategoryFormDialog(context, messId: mess.id)) {
                               onChanged();
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('Category added to menu.')),
+                                );
+                              }
                             }
                           } else {
                             if (await showMenuItemFormDialog(
@@ -541,6 +572,11 @@ class _ItemsView extends StatelessWidget {
                               categories: categories,
                             )) {
                               onChanged();
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('Menu item added.')),
+                                );
+                              }
                             }
                           }
                         },
@@ -582,6 +618,11 @@ class _ItemsView extends StatelessWidget {
           existing: entry,
         )) {
           onChanged();
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Updated "${entry.item.itemName}".')),
+            );
+          }
         }
       },
       onUpdatePrice: () async {
@@ -598,11 +639,28 @@ class _ItemsView extends StatelessWidget {
           ),
         )) {
           onChanged();
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Price updated for "${entry.item.itemName}".')),
+            );
+          }
         }
       },
       onToggleArchive: () async {
-        await db.menuDao.setMenuItemActive(entry.item.id, !entry.item.isActive);
+        final nextActive = !entry.item.isActive;
+        await db.menuDao.setMenuItemActive(entry.item.id, nextActive);
         onChanged();
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                nextActive
+                    ? 'Restored "${entry.item.itemName}".'
+                    : 'Archived "${entry.item.itemName}".',
+              ),
+            ),
+          );
+        }
       },
     );
   }
@@ -771,6 +829,11 @@ class _PackagesView extends StatelessWidget {
                   items: allItems.where((e) => e.item.isActive).toList(),
                 )) {
                   onChanged();
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Meal package created.')),
+                    );
+                  }
                 }
               },
       );
@@ -830,6 +893,7 @@ class _PackagesView extends StatelessWidget {
                     FilledButton.tonalIcon(
                       onPressed: pkg.package.isActive
                           ? () {
+                              ScaffoldMessenger.maybeOf(context)?.clearSnackBars();
                               context.read<ConsumptionCartController>().addPackage(pkg);
                               context.read<MessController>().selectMess(mess.id);
                               context.go('/consume');
@@ -855,6 +919,15 @@ class _PackagesView extends StatelessWidget {
                             ),
                           )) {
                             onChanged();
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'Price updated for "${pkg.package.packageName}".',
+                                  ),
+                                ),
+                              );
+                            }
                           }
                         },
                         child: const Text('Update Price'),
@@ -868,17 +941,36 @@ class _PackagesView extends StatelessWidget {
                             existing: pkg,
                           )) {
                             onChanged();
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Updated "${pkg.package.packageName}".'),
+                                ),
+                              );
+                            }
                           }
                         },
                         child: const Text('Edit'),
                       ),
                       TextButton(
                         onPressed: () async {
+                          final nextActive = !pkg.package.isActive;
                           await db.mealPackageDao.setPackageActive(
                             pkg.package.id,
-                            !pkg.package.isActive,
+                            nextActive,
                           );
                           onChanged();
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  nextActive
+                                      ? 'Restored "${pkg.package.packageName}".'
+                                      : 'Archived "${pkg.package.packageName}".',
+                                ),
+                              ),
+                            );
+                          }
                         },
                         child: Text(pkg.package.isActive ? 'Archive' : 'Restore'),
                       ),

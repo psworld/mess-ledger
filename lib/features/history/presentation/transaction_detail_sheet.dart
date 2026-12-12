@@ -3,6 +3,7 @@ import 'package:mess_ledger/core/database/app_database.dart';
 import 'package:mess_ledger/core/database/enums.dart';
 import 'package:mess_ledger/core/utilities/money_math.dart';
 import 'package:mess_ledger/core/utilities/timezone_helper.dart';
+import 'package:mess_ledger/core/widgets/confirm_dialog.dart';
 import 'package:mess_ledger/core/widgets/currency_text.dart';
 import 'package:mess_ledger/features/messes/presentation/mess_controller.dart';
 import 'package:mess_ledger/features/settings/data/preferences_service.dart';
@@ -46,41 +47,44 @@ class _TransactionDetailSheet extends StatelessWidget {
     final formKey = GlobalKey<FormState>();
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Void Transaction'),
-        content: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Voiding preserves the historical record in the audit trail while excluding it from expenditure totals.',
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: reasonCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Reason *',
-                  hintText: 'e.g. Duplicate entry or wrong day',
+      builder: (ctx) => ManagedDialogScope(
+        onDispose: reasonCtrl.dispose,
+        child: AlertDialog(
+          title: const Text('Void Transaction'),
+          content: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Voiding preserves the historical record in the audit trail while excluding it from expenditure totals.',
                 ),
-                validator: (v) => (v == null || v.trim().isEmpty) ? 'Reason required' : null,
-              ),
-            ],
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: reasonCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Reason *',
+                    hintText: 'e.g. Duplicate entry or wrong day',
+                  ),
+                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Reason required' : null,
+                ),
+              ],
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (formKey.currentState!.validate()) Navigator.of(ctx).pop(true);
+              },
+              child: const Text('Void Entry'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (formKey.currentState!.validate()) Navigator.of(ctx).pop(true);
-            },
-            child: const Text('Void Entry'),
-          ),
-        ],
       ),
     );
     if (confirmed == true && context.mounted) {
@@ -92,9 +96,11 @@ class _TransactionDetailSheet extends StatelessWidget {
         Navigator.of(context).pop();
         context.read<MessController>().notifyDataChanged();
         onChanged();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Transaction voided.')),
+        );
       }
     }
-    reasonCtrl.dispose();
   }
 
   Future<void> _correctEntry(BuildContext context) async {
@@ -117,132 +123,141 @@ class _TransactionDetailSheet extends StatelessWidget {
 
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) {
-          return AlertDialog(
-            title: const Text('Correct Transaction'),
-            content: SingleChildScrollView(
-              child: Form(
-                key: formKey,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text(
-                      'Creates a new replacement entry and marks this original entry as Corrected in the audit log.',
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: qtyCtrl,
-                      decoration: InputDecoration(
-                        labelText: 'Quantity (${tx.unitSnapshot}) *',
+      builder: (ctx) => ManagedDialogScope(
+        onDispose: () {
+          qtyCtrl.dispose();
+          priceCtrl.dispose();
+          notesCtrl.dispose();
+          reasonCtrl.dispose();
+        },
+        child: StatefulBuilder(
+          builder: (ctx, setState) {
+            return AlertDialog(
+              title: const Text('Correct Transaction'),
+              content: SingleChildScrollView(
+                child: Form(
+                  key: formKey,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        'Creates a new replacement entry and marks this original entry as Corrected in the audit log.',
                       ),
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      validator: (v) {
-                        try {
-                          MoneyMath.parseQuantityToMilli(v ?? '');
-                          return null;
-                        } catch (e) {
-                          return e.toString();
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: priceCtrl,
-                      decoration: InputDecoration(
-                        labelText: 'Unit Price ($currencyCode) *',
-                      ),
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      validator: (v) {
-                        try {
-                          MoneyMath.parseMoneyToPaise(v ?? '');
-                          return null;
-                        } catch (e) {
-                          return e.toString();
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Consumed Date & Time'),
-                      subtitle: Text(
-                        TimezoneHelper.formatDateTime(
-                          selectedDate.toUtc().millisecondsSinceEpoch,
-                          tx.localTimezone,
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: qtyCtrl,
+                        decoration: InputDecoration(
+                          labelText: 'Quantity (${tx.unitSnapshot}) *',
                         ),
-                      ),
-                      trailing: TextButton(
-                        onPressed: () async {
-                          final d = await showDatePicker(
-                            context: ctx,
-                            initialDate: selectedDate,
-                            firstDate: DateTime(2020),
-                            lastDate: DateTime.now().add(const Duration(days: 1)),
-                          );
-                          if (d == null || !ctx.mounted) return;
-                          final t = await showTimePicker(
-                            context: ctx,
-                            initialTime: TimeOfDay.fromDateTime(selectedDate),
-                          );
-                          if (t == null) return;
-                          setState(() {
-                            selectedDate = DateTime(d.year, d.month, d.day, t.hour, t.minute);
-                          });
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        validator: (v) {
+                          try {
+                            MoneyMath.parseQuantityToMilli(v ?? '');
+                            return null;
+                          } catch (e) {
+                            return e.toString();
+                          }
                         },
-                        child: const Text('Edit'),
                       ),
-                    ),
-                    DropdownButtonFormField<String?>(
-                      initialValue: selectedSessionId,
-                      decoration: const InputDecoration(labelText: 'Meal Session'),
-                      items: [
-                        const DropdownMenuItem<String?>(
-                          value: null,
-                          child: Text('None'),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: priceCtrl,
+                        decoration: InputDecoration(
+                          labelText: 'Unit Price ($currencyCode) *',
                         ),
-                        ...sessions.map(
-                          (s) => DropdownMenuItem<String?>(
-                            value: s.id,
-                            child: Text(s.name),
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        validator: (v) {
+                          try {
+                            MoneyMath.parseMoneyToPaise(v ?? '');
+                            return null;
+                          } catch (e) {
+                            return e.toString();
+                          }
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Consumed Date & Time'),
+                        subtitle: Text(
+                          TimezoneHelper.formatDateTime(
+                            selectedDate.toUtc().millisecondsSinceEpoch,
+                            tx.localTimezone,
                           ),
                         ),
-                      ],
-                      onChanged: (v) => setState(() => selectedSessionId = v),
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: notesCtrl,
-                      decoration: const InputDecoration(labelText: 'Notes'),
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: reasonCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Correction Reason *',
-                        hintText: 'e.g. Adjusted chapati count',
+                        trailing: TextButton(
+                          onPressed: () async {
+                            final d = await showDatePicker(
+                              context: ctx,
+                              initialDate: selectedDate,
+                              firstDate: DateTime(2020),
+                              lastDate: DateTime.now().add(const Duration(days: 1)),
+                            );
+                            if (d == null || !ctx.mounted) return;
+                            final t = await showTimePicker(
+                              context: ctx,
+                              initialTime: TimeOfDay.fromDateTime(selectedDate),
+                            );
+                            if (t == null) return;
+                            setState(() {
+                              selectedDate = DateTime(d.year, d.month, d.day, t.hour, t.minute);
+                            });
+                          },
+                          child: const Text('Edit'),
+                        ),
                       ),
-                      validator: (v) =>
-                          (v == null || v.trim().isEmpty) ? 'Reason required' : null,
-                    ),
-                  ],
+                      DropdownButtonFormField<String?>(
+                        initialValue: selectedSessionId,
+                        isExpanded: true,
+                        decoration: const InputDecoration(labelText: 'Meal Session'),
+                        items: [
+                          const DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text('None'),
+                          ),
+                          ...sessions.map(
+                            (s) => DropdownMenuItem<String?>(
+                              value: s.id,
+                              child: Text(s.name),
+                            ),
+                          ),
+                        ],
+                        onChanged: (v) => setState(() => selectedSessionId = v),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: notesCtrl,
+                        decoration: const InputDecoration(labelText: 'Notes'),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: reasonCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Correction Reason *',
+                          hintText: 'e.g. Adjusted chapati count',
+                        ),
+                        validator: (v) =>
+                            (v == null || v.trim().isEmpty) ? 'Reason required' : null,
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('Cancel'),
-              ),
-              FilledButton(
-                onPressed: () {
-                  if (formKey.currentState!.validate()) Navigator.of(ctx).pop(true);
-                },
-                child: const Text('Save Correction'),
-              ),
-            ],
-          );
-        },
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(false),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () {
+                    if (formKey.currentState!.validate()) Navigator.of(ctx).pop(true);
+                  },
+                  child: const Text('Save Correction'),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
 
@@ -260,12 +275,11 @@ class _TransactionDetailSheet extends StatelessWidget {
         Navigator.of(context).pop();
         context.read<MessController>().notifyDataChanged();
         onChanged();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Correction saved to ledger.')),
+        );
       }
     }
-    qtyCtrl.dispose();
-    priceCtrl.dispose();
-    notesCtrl.dispose();
-    reasonCtrl.dispose();
   }
 
   @override

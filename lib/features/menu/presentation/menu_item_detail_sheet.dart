@@ -120,6 +120,7 @@ class _MenuItemDetailSheet extends StatelessWidget {
                   child: FilledButton.icon(
                     onPressed: entry.item.isActive
                         ? () {
+                            ScaffoldMessenger.maybeOf(context)?.clearSnackBars();
                             context.read<ConsumptionCartController>().addItem(entry);
                             Navigator.of(context).pop();
                             context.read<MessController>().selectMess(mess.id);

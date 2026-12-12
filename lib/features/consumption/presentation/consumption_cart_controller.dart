@@ -43,6 +43,16 @@ class ConsumptionCartController extends ChangeNotifier {
   List<CartPackageSelection> get packages => _packages.values.toList();
   bool get isEmpty => _items.isEmpty && _packages.isEmpty;
 
+  /// Updates the active mess ID without calling [notifyListeners], safe to invoke
+  /// during `build` or `didChangeDependencies`.
+  void syncMessSilent(String messId) {
+    if (_messId != messId) {
+      _messId = messId;
+      _items.clear();
+      _packages.clear();
+    }
+  }
+
   void ensureMess(String messId) {
     if (_messId != messId) {
       _messId = messId;

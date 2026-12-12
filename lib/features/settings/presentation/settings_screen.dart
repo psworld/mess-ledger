@@ -5,6 +5,7 @@ import 'package:mess_ledger/core/database/daos/consumption_dao.dart';
 import 'package:mess_ledger/core/formatters/currency_formatter.dart';
 import 'package:mess_ledger/core/security/app_lock_service.dart';
 import 'package:mess_ledger/core/utilities/timezone_helper.dart';
+import 'package:mess_ledger/core/widgets/confirm_dialog.dart';
 import 'package:mess_ledger/features/messes/presentation/mess_controller.dart';
 import 'package:mess_ledger/features/settings/data/preferences_service.dart';
 import 'package:mess_ledger/features/settings/presentation/audit_log_screen.dart';
@@ -20,33 +21,40 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _editCreatorLabel(PreferencesService prefs) async {
     final ctrl = TextEditingController(text: prefs.creatorLabel);
-    final ok = await showDialog<bool>(
+    final newLabel = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Default Creator Label'),
-        content: TextField(
-          controller: ctrl,
-          decoration: const InputDecoration(
-            labelText: 'Label shown on menus you export',
-            hintText: 'e.g. Hostel Secretary / Room 204',
+      builder: (ctx) => ManagedDialogScope(
+        onDispose: ctrl.dispose,
+        child: AlertDialog(
+          title: const Text('Default Creator Label'),
+          content: TextField(
+            controller: ctrl,
+            decoration: const InputDecoration(
+              labelText: 'Label shown on menus you export',
+              hintText: 'e.g. Hostel Secretary / Room 204',
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(null),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(ctrl.text),
+              child: const Text('Save'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Save'),
-          ),
-        ],
       ),
     );
-    if (ok == true) {
-      await prefs.setCreatorLabel(ctrl.text);
+    if (newLabel != null) {
+      await prefs.setCreatorLabel(newLabel);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Creator label saved.')),
+        );
+      }
     }
-    ctrl.dispose();
   }
 
   Future<void> _manageMealSessions() async {
@@ -54,78 +62,80 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final addCtrl = TextEditingController();
     await showDialog<void>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => AlertDialog(
-          title: const Text('Meal Sessions'),
-          content: SizedBox(
-            width: 380,
-            child: FutureBuilder<List<MealSession>>(
-              future: db.consumptionDao.getMealSessions(includeArchived: true),
-              builder: (ctx, snapshot) {
-                if (!snapshot.hasData) {
-                  return const SizedBox(
-                    height: 100,
-                    child: Center(child: CircularProgressIndicator()),
-                  );
-                }
-                final sessions = snapshot.data!;
-                return SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: addCtrl,
-                              decoration: const InputDecoration(
-                                labelText: 'New Custom Session',
-                                isDense: true,
+      builder: (ctx) => ManagedDialogScope(
+        onDispose: addCtrl.dispose,
+        child: StatefulBuilder(
+          builder: (ctx, setModalState) => AlertDialog(
+            title: const Text('Meal Sessions'),
+            content: SizedBox(
+              width: 380,
+              child: FutureBuilder<List<MealSession>>(
+                future: db.consumptionDao.getMealSessions(includeArchived: true),
+                builder: (ctx, snapshot) {
+                  if (!snapshot.hasData) {
+                    return const SizedBox(
+                      height: 100,
+                      child: Center(child: CircularProgressIndicator()),
+                    );
+                  }
+                  final sessions = snapshot.data!;
+                  return SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: addCtrl,
+                                decoration: const InputDecoration(
+                                  labelText: 'New Custom Session',
+                                  isDense: true,
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          FilledButton(
-                            onPressed: () async {
-                              if (addCtrl.text.trim().isEmpty) return;
-                              await db.consumptionDao.createMealSession(addCtrl.text);
-                              addCtrl.clear();
+                            const SizedBox(width: 8),
+                            FilledButton(
+                              onPressed: () async {
+                                if (addCtrl.text.trim().isEmpty) return;
+                                await db.consumptionDao.createMealSession(addCtrl.text);
+                                addCtrl.clear();
+                                setModalState(() {});
+                              },
+                              child: const Text('Add'),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        ...sessions.map(
+                          (s) => SwitchListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(s.name),
+                            value: !s.isArchived,
+                            onChanged: (enabled) async {
+                              await db.consumptionDao
+                                  .setMealSessionArchived(s.id, !enabled);
                               setModalState(() {});
                             },
-                            child: const Text('Add'),
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      ...sessions.map(
-                        (s) => SwitchListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(s.name),
-                          value: !s.isArchived,
-                          onChanged: (enabled) async {
-                            await db.consumptionDao
-                                .setMealSessionArchived(s.id, !enabled);
-                            setModalState(() {});
-                          },
                         ),
-                      ),
-                    ],
-                  ),
-                );
-              },
+                      ],
+                    ),
+                  );
+                },
+              ),
             ),
+            actions: [
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Done'),
+              ),
+            ],
           ),
-          actions: [
-            FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Done'),
-            ),
-          ],
         ),
       ),
     );
-    addCtrl.dispose();
   }
 
   @override

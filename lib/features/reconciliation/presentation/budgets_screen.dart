@@ -4,6 +4,7 @@ import 'package:mess_ledger/core/database/daos/budget_dao.dart';
 import 'package:mess_ledger/core/database/enums.dart';
 import 'package:mess_ledger/core/utilities/money_math.dart';
 import 'package:mess_ledger/core/utilities/timezone_helper.dart';
+import 'package:mess_ledger/core/widgets/confirm_dialog.dart';
 import 'package:mess_ledger/core/widgets/currency_text.dart';
 import 'package:mess_ledger/core/widgets/empty_state.dart';
 import 'package:mess_ledger/features/messes/presentation/mess_controller.dart';
@@ -68,7 +69,10 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
   }
 
   void _reload() {
-    setState(() => _future = _loadBudgets());
+    final next = _loadBudgets();
+    setState(() {
+      _future = next;
+    });
     context.read<MessController>().notifyDataChanged();
   }
 
@@ -94,9 +98,14 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
     if (!mounted) return;
     final saved = await showDialog<bool>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => AlertDialog(
-          title: Text(existing == null ? 'Create Budget' : 'Edit Budget'),
+      builder: (ctx) => ManagedDialogScope(
+        onDispose: () {
+          limitCtrl.dispose();
+          thresholdCtrl.dispose();
+        },
+        child: StatefulBuilder(
+          builder: (ctx, setModalState) => AlertDialog(
+            title: Text(existing == null ? 'Create Budget' : 'Edit Budget'),
           content: SingleChildScrollView(
             child: Form(
               key: formKey,
@@ -105,6 +114,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
                 children: [
                   DropdownButtonFormField<BudgetScopeType>(
                     initialValue: scope,
+                    isExpanded: true,
                     decoration: const InputDecoration(labelText: 'Budget Scope'),
                     items: BudgetScopeType.values
                         .map((s) => DropdownMenuItem(value: s, child: Text(s.label)))
@@ -118,6 +128,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
                       initialValue: messId,
+                      isExpanded: true,
                       decoration: const InputDecoration(labelText: 'Mess'),
                       items: messes
                           .map((m) => DropdownMenuItem(value: m.id, child: Text(m.name)))
@@ -137,6 +148,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
                       initialValue: categoryId ?? categories.firstOrNull?.id,
+                      isExpanded: true,
                       decoration: const InputDecoration(labelText: 'Category'),
                       items: categories
                           .map((c) => DropdownMenuItem(value: c.id, child: Text(c.name)))
@@ -199,11 +211,17 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
             ),
           ],
         ),
+        ),
       ),
     );
-    limitCtrl.dispose();
-    thresholdCtrl.dispose();
-    if (saved == true) _reload();
+    if (saved == true) {
+      _reload();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Budget saved.')),
+        );
+      }
+    }
   }
 
   @override
@@ -269,6 +287,11 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
                                   .budgetDao
                                   .deleteBudget(util.budget.id);
                               _reload();
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('Budget removed.')),
+                                );
+                              }
                             },
                           ),
                         ],

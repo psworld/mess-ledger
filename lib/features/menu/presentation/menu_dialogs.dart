@@ -5,6 +5,7 @@ import 'package:mess_ledger/core/database/daos/menu_dao.dart';
 import 'package:mess_ledger/core/database/enums.dart';
 import 'package:mess_ledger/core/utilities/money_math.dart';
 import 'package:mess_ledger/core/utilities/timezone_helper.dart';
+import 'package:mess_ledger/core/widgets/confirm_dialog.dart';
 import 'package:provider/provider.dart';
 
 Future<bool> showCategoryFormDialog(
@@ -19,71 +20,75 @@ Future<bool> showCategoryFormDialog(
 
   final saved = await showDialog<bool>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(existing == null ? 'Add Category' : 'Edit Category'),
-      content: Form(
-        key: formKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextFormField(
-              controller: nameCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Category Name *',
-                hintText: 'e.g. Breakfast, Lunch, Snacks, Dinner',
+    builder: (ctx) => ManagedDialogScope(
+      onDispose: () {
+        nameCtrl.dispose();
+        descCtrl.dispose();
+        orderCtrl.dispose();
+      },
+      child: AlertDialog(
+        title: Text(existing == null ? 'Add Category' : 'Edit Category'),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Category Name *',
+                  hintText: 'e.g. Breakfast, Lunch, Snacks, Dinner',
+                ),
+                textCapitalization: TextCapitalization.words,
+                validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
               ),
-              textCapitalization: TextCapitalization.words,
-              validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: descCtrl,
-              decoration: const InputDecoration(labelText: 'Description'),
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: orderCtrl,
-              decoration: const InputDecoration(labelText: 'Display Order'),
-              keyboardType: TextInputType.number,
-            ),
-          ],
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: descCtrl,
+                decoration: const InputDecoration(labelText: 'Description'),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: orderCtrl,
+                decoration: const InputDecoration(labelText: 'Display Order'),
+                keyboardType: TextInputType.number,
+              ),
+            ],
+          ),
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              if (!formKey.currentState!.validate()) return;
+              final db = context.read<AppDatabase>();
+              final order = int.tryParse(orderCtrl.text.trim()) ?? 0;
+              if (existing == null) {
+                await db.menuDao.createCategory(
+                  messId: messId,
+                  name: nameCtrl.text,
+                  description: descCtrl.text,
+                  displayOrder: order,
+                );
+              } else {
+                await db.menuDao.updateCategory(
+                  id: existing.id,
+                  name: nameCtrl.text,
+                  description: descCtrl.text,
+                  displayOrder: order,
+                );
+              }
+              if (ctx.mounted) Navigator.of(ctx).pop(true);
+            },
+            child: const Text('Save'),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () async {
-            if (!formKey.currentState!.validate()) return;
-            final db = context.read<AppDatabase>();
-            final order = int.tryParse(orderCtrl.text.trim()) ?? 0;
-            if (existing == null) {
-              await db.menuDao.createCategory(
-                messId: messId,
-                name: nameCtrl.text,
-                description: descCtrl.text,
-                displayOrder: order,
-              );
-            } else {
-              await db.menuDao.updateCategory(
-                id: existing.id,
-                name: nameCtrl.text,
-                description: descCtrl.text,
-                displayOrder: order,
-              );
-            }
-            if (ctx.mounted) Navigator.of(ctx).pop(true);
-          },
-          child: const Text('Save'),
-        ),
-      ],
     ),
   );
-  nameCtrl.dispose();
-  descCtrl.dispose();
-  orderCtrl.dispose();
   return saved ?? false;
 }
 
@@ -118,145 +123,151 @@ Future<bool> showMenuItemFormDialog(
 
   final saved = await showDialog<bool>(
     context: context,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setState) {
-        return AlertDialog(
-          title: Text(existing == null ? 'Add Menu Item' : 'Edit Menu Item'),
-          content: SingleChildScrollView(
-            child: Form(
-              key: formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  DropdownButtonFormField<String>(
-                    initialValue: selectedCategoryId,
-                    decoration: const InputDecoration(labelText: 'Category'),
-                    items: categories
-                        .map((c) => DropdownMenuItem(value: c.id, child: Text(c.name)))
-                        .toList(),
-                    onChanged: (v) {
-                      if (v != null) setState(() => selectedCategoryId = v);
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: nameCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Item Name *',
-                      hintText: 'e.g. Dal, Chapati, Paneer',
+    builder: (ctx) => ManagedDialogScope(
+      onDispose: () {
+        nameCtrl.dispose();
+        descCtrl.dispose();
+        priceCtrl.dispose();
+        customUnitCtrl.dispose();
+      },
+      child: StatefulBuilder(
+        builder: (ctx, setState) {
+          return AlertDialog(
+            title: Text(existing == null ? 'Add Menu Item' : 'Edit Menu Item'),
+            content: SingleChildScrollView(
+              child: Form(
+                key: formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedCategoryId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Category'),
+                      items: categories
+                          .map((c) => DropdownMenuItem(value: c.id, child: Text(c.name)))
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) setState(() => selectedCategoryId = v);
+                      },
                     ),
-                    textCapitalization: TextCapitalization.words,
-                    validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    initialValue: useCustomUnit ? '__custom__' : selectedUnit,
-                    decoration: const InputDecoration(labelText: 'Unit'),
-                    items: [
-                      ...FoodUnits.defaults.map(
-                        (u) => DropdownMenuItem(value: u, child: Text(u)),
-                      ),
-                      const DropdownMenuItem(
-                        value: '__custom__',
-                        child: Text('Custom unit...'),
-                      ),
-                    ],
-                    onChanged: (v) {
-                      if (v == '__custom__') {
-                        setState(() => useCustomUnit = true);
-                      } else if (v != null) {
-                        setState(() {
-                          useCustomUnit = false;
-                          selectedUnit = v;
-                        });
-                      }
-                    },
-                  ),
-                  if (useCustomUnit) ...[
                     const SizedBox(height: 12),
                     TextFormField(
-                      controller: customUnitCtrl,
+                      controller: nameCtrl,
                       decoration: const InputDecoration(
-                        labelText: 'Custom Unit *',
-                        hintText: 'e.g. packet, scoop',
+                        labelText: 'Item Name *',
+                        hintText: 'e.g. Dal, Chapati, Paneer',
                       ),
-                      validator: (v) => (useCustomUnit && (v == null || v.trim().isEmpty))
-                          ? 'Enter custom unit'
-                          : null,
+                      textCapitalization: TextCapitalization.words,
+                      validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
                     ),
-                  ],
-                  if (existing == null) ...[
                     const SizedBox(height: 12),
-                    TextFormField(
-                      controller: priceCtrl,
-                      decoration: InputDecoration(
-                        labelText: 'Initial Price (${mess.currencyCode}) *',
-                        hintText: 'e.g. 20 or 15.50',
-                      ),
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      validator: (v) {
-                        try {
-                          MoneyMath.parseMoneyToPaise(v ?? '');
-                          return null;
-                        } catch (e) {
-                          return e.toString();
+                    DropdownButtonFormField<String>(
+                      initialValue: useCustomUnit ? '__custom__' : selectedUnit,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Unit'),
+                      items: [
+                        ...FoodUnits.defaults.map(
+                          (u) => DropdownMenuItem(value: u, child: Text(u)),
+                        ),
+                        const DropdownMenuItem(
+                          value: '__custom__',
+                          child: Text('Custom unit...'),
+                        ),
+                      ],
+                      onChanged: (v) {
+                        if (v == '__custom__') {
+                          setState(() => useCustomUnit = true);
+                        } else if (v != null) {
+                          setState(() {
+                            useCustomUnit = false;
+                            selectedUnit = v;
+                          });
                         }
                       },
                     ),
+                    if (useCustomUnit) ...[
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: customUnitCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Custom Unit *',
+                          hintText: 'e.g. packet, scoop',
+                        ),
+                        validator: (v) => (useCustomUnit && (v == null || v.trim().isEmpty))
+                            ? 'Enter custom unit'
+                            : null,
+                      ),
+                    ],
+                    if (existing == null) ...[
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: priceCtrl,
+                        decoration: InputDecoration(
+                          labelText: 'Initial Price (${mess.currencyCode}) *',
+                          hintText: 'e.g. 20 or 15.50',
+                        ),
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        validator: (v) {
+                          try {
+                            MoneyMath.parseMoneyToPaise(v ?? '');
+                            return null;
+                          } catch (e) {
+                            return e.toString();
+                          }
+                        },
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: descCtrl,
+                      decoration: const InputDecoration(labelText: 'Description (optional)'),
+                      maxLines: 2,
+                    ),
                   ],
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: descCtrl,
-                    decoration: const InputDecoration(labelText: 'Description (optional)'),
-                    maxLines: 2,
-                  ),
-                ],
+                ),
               ),
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () async {
-                if (!formKey.currentState!.validate()) return;
-                final db = context.read<AppDatabase>();
-                final unit =
-                    useCustomUnit ? customUnitCtrl.text.trim() : selectedUnit;
-                if (existing == null) {
-                  final paise = MoneyMath.parseMoneyToPaise(priceCtrl.text);
-                  await db.menuDao.createMenuItem(
-                    messId: mess.id,
-                    categoryId: selectedCategoryId,
-                    itemName: nameCtrl.text,
-                    defaultUnit: unit,
-                    initialPriceInPaise: paise,
-                    description: descCtrl.text,
-                  );
-                } else {
-                  await db.menuDao.updateMenuItem(
-                    itemId: existing.item.id,
-                    categoryId: selectedCategoryId,
-                    itemName: nameCtrl.text,
-                    defaultUnit: unit,
-                    description: descCtrl.text,
-                  );
-                }
-                if (ctx.mounted) Navigator.of(ctx).pop(true);
-              },
-              child: const Text('Save'),
-            ),
-          ],
-        );
-      },
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () async {
+                  if (!formKey.currentState!.validate()) return;
+                  final db = context.read<AppDatabase>();
+                  final unit =
+                      useCustomUnit ? customUnitCtrl.text.trim() : selectedUnit;
+                  if (existing == null) {
+                    final paise = MoneyMath.parseMoneyToPaise(priceCtrl.text);
+                    await db.menuDao.createMenuItem(
+                      messId: mess.id,
+                      categoryId: selectedCategoryId,
+                      itemName: nameCtrl.text,
+                      defaultUnit: unit,
+                      initialPriceInPaise: paise,
+                      description: descCtrl.text,
+                    );
+                  } else {
+                    await db.menuDao.updateMenuItem(
+                      itemId: existing.item.id,
+                      categoryId: selectedCategoryId,
+                      itemName: nameCtrl.text,
+                      defaultUnit: unit,
+                      description: descCtrl.text,
+                    );
+                  }
+                  if (ctx.mounted) Navigator.of(ctx).pop(true);
+                },
+                child: const Text('Save'),
+              ),
+            ],
+          );
+        },
+      ),
     ),
   );
-  nameCtrl.dispose();
-  descCtrl.dispose();
-  priceCtrl.dispose();
-  customUnitCtrl.dispose();
   return saved ?? false;
 }
 
@@ -278,120 +289,124 @@ Future<bool> showUpdatePriceDialog(
 
   final saved = await showDialog<bool>(
     context: context,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setState) {
-        final dateLabel = TimezoneHelper.formatDate(
-          effectiveDate.toUtc().millisecondsSinceEpoch,
-          mess.timezone,
-        );
-        return AlertDialog(
-          title: Text('Update Price: $title'),
-          content: SingleChildScrollView(
-            child: Form(
-              key: formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Historical consumption transactions keep their original price snapshot.',
-                  ),
-                  const SizedBox(height: 12),
-                  if (errorText != null) ...[
-                    Text(
-                      errorText!,
-                      style: TextStyle(color: Theme.of(ctx).colorScheme.error),
+    builder: (ctx) => ManagedDialogScope(
+      onDispose: () {
+        priceCtrl.dispose();
+        reasonCtrl.dispose();
+      },
+      child: StatefulBuilder(
+        builder: (ctx, setState) {
+          final dateLabel = TimezoneHelper.formatDate(
+            effectiveDate.toUtc().millisecondsSinceEpoch,
+            mess.timezone,
+          );
+          return AlertDialog(
+            title: Text('Update Price: $title'),
+            content: SingleChildScrollView(
+              child: Form(
+                key: formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Historical consumption transactions keep their original price snapshot.',
                     ),
-                    const SizedBox(height: 8),
-                  ],
-                  TextFormField(
-                    controller: priceCtrl,
-                    decoration: InputDecoration(
-                      labelText: 'New Price (${mess.currencyCode}) *',
-                    ),
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    validator: (v) {
-                      try {
-                        MoneyMath.parseMoneyToPaise(v ?? '');
-                        return null;
-                      } catch (e) {
-                        return e.toString();
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Effective From'),
-                    subtitle: Text(dateLabel),
-                    trailing: TextButton(
-                      onPressed: () async {
-                        final picked = await showDatePicker(
-                          context: ctx,
-                          initialDate: effectiveDate,
-                          firstDate: DateTime(2020),
-                          lastDate: DateTime(2035),
-                        );
-                        if (picked != null) {
-                          setState(() {
-                            effectiveDate = DateTime(
-                              picked.year,
-                              picked.month,
-                              picked.day,
-                            );
-                          });
+                    const SizedBox(height: 12),
+                    if (errorText != null) ...[
+                      Text(
+                        errorText!,
+                        style: TextStyle(color: Theme.of(ctx).colorScheme.error),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    TextFormField(
+                      controller: priceCtrl,
+                      decoration: InputDecoration(
+                        labelText: 'New Price (${mess.currencyCode}) *',
+                      ),
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      validator: (v) {
+                        try {
+                          MoneyMath.parseMoneyToPaise(v ?? '');
+                          return null;
+                        } catch (e) {
+                          return e.toString();
                         }
                       },
-                      child: const Text('Change'),
                     ),
-                  ),
-                  TextFormField(
-                    controller: reasonCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Reason (optional)',
-                      hintText: 'e.g. Monthly mess revision',
+                    const SizedBox(height: 12),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Effective From'),
+                      subtitle: Text(dateLabel),
+                      trailing: TextButton(
+                        onPressed: () async {
+                          final picked = await showDatePicker(
+                            context: ctx,
+                            initialDate: effectiveDate,
+                            firstDate: DateTime(2020),
+                            lastDate: DateTime(2035),
+                          );
+                          if (picked != null) {
+                            setState(() {
+                              effectiveDate = DateTime(
+                                picked.year,
+                                picked.month,
+                                picked.day,
+                              );
+                            });
+                          }
+                        },
+                        child: const Text('Change'),
+                      ),
                     ),
-                  ),
-                ],
+                    TextFormField(
+                      controller: reasonCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Reason (optional)',
+                        hintText: 'e.g. Monthly mess revision',
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () async {
-                if (!formKey.currentState!.validate()) return;
-                try {
-                  final newPaise = MoneyMath.parseMoneyToPaise(priceCtrl.text);
-                  final now = DateTime.now();
-                  final isToday = effectiveDate.year == now.year &&
-                      effectiveDate.month == now.month &&
-                      effectiveDate.day == now.day;
-                  final effectiveUtc = isToday
-                      ? now.toUtc().millisecondsSinceEpoch
-                      : effectiveDate.toUtc().millisecondsSinceEpoch;
-                  await onSave(
-                    newPaise,
-                    effectiveUtc,
-                    reasonCtrl.text.trim().isEmpty ? null : reasonCtrl.text.trim(),
-                  );
-                  if (ctx.mounted) Navigator.of(ctx).pop(true);
-                } catch (e) {
-                  setState(() => errorText = e.toString());
-                }
-              },
-              child: const Text('Save Price'),
-            ),
-          ],
-        );
-      },
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () async {
+                  if (!formKey.currentState!.validate()) return;
+                  try {
+                    final newPaise = MoneyMath.parseMoneyToPaise(priceCtrl.text);
+                    final now = DateTime.now();
+                    final isToday = effectiveDate.year == now.year &&
+                        effectiveDate.month == now.month &&
+                        effectiveDate.day == now.day;
+                    final effectiveUtc = isToday
+                        ? now.toUtc().millisecondsSinceEpoch
+                        : effectiveDate.toUtc().millisecondsSinceEpoch;
+                    await onSave(
+                      newPaise,
+                      effectiveUtc,
+                      reasonCtrl.text.trim().isEmpty ? null : reasonCtrl.text.trim(),
+                    );
+                    if (ctx.mounted) Navigator.of(ctx).pop(true);
+                  } catch (e) {
+                    setState(() => errorText = e.toString());
+                  }
+                },
+                child: const Text('Save Price'),
+              ),
+            ],
+          );
+        },
+      ),
     ),
   );
-  priceCtrl.dispose();
-  reasonCtrl.dispose();
   return saved ?? false;
 }
 
@@ -424,173 +439,177 @@ Future<bool> showMealPackageFormDialog(
 
   final saved = await showDialog<bool>(
     context: context,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setState) {
-        return AlertDialog(
-          title: Text(existing == null ? 'Create Meal Package' : 'Edit Meal Package'),
-          content: SizedBox(
-            width: 420,
-            child: SingleChildScrollView(
-              child: Form(
-                key: formKey,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (errorText != null) ...[
-                      Text(
-                        errorText!,
-                        style: TextStyle(color: Theme.of(ctx).colorScheme.error),
-                      ),
-                      const SizedBox(height: 8),
-                    ],
-                    TextFormField(
-                      controller: nameCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Package Name *',
-                        hintText: 'e.g. Standard Breakfast',
-                      ),
-                      validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
-                    ),
-                    const SizedBox(height: 12),
-                    if (existing == null) ...[
-                      TextFormField(
-                        controller: priceCtrl,
-                        decoration: InputDecoration(
-                          labelText: 'Package Price (${mess.currencyCode}) *',
-                          hintText: 'e.g. 40',
+    builder: (ctx) => ManagedDialogScope(
+      onDispose: () {
+        nameCtrl.dispose();
+        descCtrl.dispose();
+        priceCtrl.dispose();
+      },
+      child: StatefulBuilder(
+        builder: (ctx, setState) {
+          return AlertDialog(
+            title: Text(existing == null ? 'Create Meal Package' : 'Edit Meal Package'),
+            content: SizedBox(
+              width: 420,
+              child: SingleChildScrollView(
+                child: Form(
+                  key: formKey,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (errorText != null) ...[
+                        Text(
+                          errorText!,
+                          style: TextStyle(color: Theme.of(ctx).colorScheme.error),
                         ),
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        validator: (v) {
-                          try {
-                            MoneyMath.parseMoneyToPaise(v ?? '');
-                            return null;
-                          } catch (e) {
-                            return e.toString();
-                          }
-                        },
+                        const SizedBox(height: 8),
+                      ],
+                      TextFormField(
+                        controller: nameCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Package Name *',
+                          hintText: 'e.g. Standard Breakfast',
+                        ),
+                        validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
                       ),
                       const SizedBox(height: 12),
-                    ],
-                    TextFormField(
-                      controller: descCtrl,
-                      decoration: const InputDecoration(labelText: 'Description (optional)'),
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      'Included Items (not billed separately)',
-                      style: Theme.of(ctx).textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 6),
-                    for (final entry in items)
-                      CheckboxListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        value: selectedQtyByItemId.containsKey(entry.item.id),
-                        title: Text(entry.item.itemName),
-                        subtitle: Text(
-                          selectedQtyByItemId.containsKey(entry.item.id)
-                              ? '${MoneyMath.formatQuantityMilli(selectedQtyByItemId[entry.item.id]!)} ${entry.item.defaultUnit}'
-                              : entry.category.name,
-                        ),
-                        secondary: selectedQtyByItemId.containsKey(entry.item.id)
-                            ? Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  IconButton(
-                                    icon: const Icon(Icons.remove_circle_outline, size: 20),
-                                    onPressed: () {
-                                      setState(() {
-                                        final cur = selectedQtyByItemId[entry.item.id]!;
-                                        if (cur <= 1000) {
-                                          selectedQtyByItemId.remove(entry.item.id);
-                                        } else {
-                                          selectedQtyByItemId[entry.item.id] = cur - 1000;
-                                        }
-                                      });
-                                    },
-                                  ),
-                                  IconButton(
-                                    icon: const Icon(Icons.add_circle_outline, size: 20),
-                                    onPressed: () {
-                                      setState(() {
-                                        selectedQtyByItemId[entry.item.id] =
-                                            (selectedQtyByItemId[entry.item.id] ?? 0) + 1000;
-                                      });
-                                    },
-                                  ),
-                                ],
-                              )
-                            : null,
-                        onChanged: (checked) {
-                          setState(() {
-                            if (checked == true) {
-                              selectedQtyByItemId[entry.item.id] = 1000;
-                            } else {
-                              selectedQtyByItemId.remove(entry.item.id);
+                      if (existing == null) ...[
+                        TextFormField(
+                          controller: priceCtrl,
+                          decoration: InputDecoration(
+                            labelText: 'Package Price (${mess.currencyCode}) *',
+                            hintText: 'e.g. 40',
+                          ),
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          validator: (v) {
+                            try {
+                              MoneyMath.parseMoneyToPaise(v ?? '');
+                              return null;
+                            } catch (e) {
+                              return e.toString();
                             }
-                          });
-                        },
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      TextFormField(
+                        controller: descCtrl,
+                        decoration: const InputDecoration(labelText: 'Description (optional)'),
                       ),
-                  ],
+                      const SizedBox(height: 14),
+                      Text(
+                        'Included Items (not billed separately)',
+                        style: Theme.of(ctx).textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: 6),
+                      for (final entry in items)
+                        CheckboxListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          value: selectedQtyByItemId.containsKey(entry.item.id),
+                          title: Text(entry.item.itemName),
+                          subtitle: Text(
+                            selectedQtyByItemId.containsKey(entry.item.id)
+                                ? '${MoneyMath.formatQuantityMilli(selectedQtyByItemId[entry.item.id]!)} ${entry.item.defaultUnit}'
+                                : entry.category.name,
+                          ),
+                          secondary: selectedQtyByItemId.containsKey(entry.item.id)
+                              ? Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    IconButton(
+                                      icon: const Icon(Icons.remove_circle_outline, size: 20),
+                                      onPressed: () {
+                                        setState(() {
+                                          final cur = selectedQtyByItemId[entry.item.id]!;
+                                          if (cur <= 1000) {
+                                            selectedQtyByItemId.remove(entry.item.id);
+                                          } else {
+                                            selectedQtyByItemId[entry.item.id] = cur - 1000;
+                                          }
+                                        });
+                                      },
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(Icons.add_circle_outline, size: 20),
+                                      onPressed: () {
+                                        setState(() {
+                                          selectedQtyByItemId[entry.item.id] =
+                                              (selectedQtyByItemId[entry.item.id] ?? 0) + 1000;
+                                        });
+                                      },
+                                    ),
+                                  ],
+                                )
+                              : null,
+                          onChanged: (checked) {
+                            setState(() {
+                              if (checked == true) {
+                                selectedQtyByItemId[entry.item.id] = 1000;
+                              } else {
+                                selectedQtyByItemId.remove(entry.item.id);
+                              }
+                            });
+                          },
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () async {
-                if (!formKey.currentState!.validate()) return;
-                if (selectedQtyByItemId.isEmpty) {
-                  setState(() => errorText = 'Select at least one included item.');
-                  return;
-                }
-                final db = context.read<AppDatabase>();
-                final itemMap = {for (final e in items) e.item.id: e.item};
-                final comps = selectedQtyByItemId.entries
-                    .map(
-                      (e) => PackageComponentInput(
-                        menuItemId: e.key,
-                        defaultQuantityMilli: e.value,
-                        unitSnapshot: itemMap[e.key]?.defaultUnit ?? 'piece',
-                      ),
-                    )
-                    .toList();
-                try {
-                  if (existing == null) {
-                    await db.mealPackageDao.createPackage(
-                      messId: mess.id,
-                      packageName: nameCtrl.text,
-                      priceInPaise: MoneyMath.parseMoneyToPaise(priceCtrl.text),
-                      components: comps,
-                      description: descCtrl.text,
-                    );
-                  } else {
-                    await db.mealPackageDao.updatePackageDetails(
-                      packageId: existing.package.id,
-                      packageName: nameCtrl.text,
-                      components: comps,
-                      description: descCtrl.text,
-                    );
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () async {
+                  if (!formKey.currentState!.validate()) return;
+                  if (selectedQtyByItemId.isEmpty) {
+                    setState(() => errorText = 'Select at least one included item.');
+                    return;
                   }
-                  if (ctx.mounted) Navigator.of(ctx).pop(true);
-                } catch (e) {
-                  setState(() => errorText = e.toString());
-                }
-              },
-              child: const Text('Save Package'),
-            ),
-          ],
-        );
-      },
+                  final db = context.read<AppDatabase>();
+                  final itemMap = {for (final e in items) e.item.id: e.item};
+                  final comps = selectedQtyByItemId.entries
+                      .map(
+                        (e) => PackageComponentInput(
+                          menuItemId: e.key,
+                          defaultQuantityMilli: e.value,
+                          unitSnapshot: itemMap[e.key]?.defaultUnit ?? 'piece',
+                        ),
+                      )
+                      .toList();
+                  try {
+                    if (existing == null) {
+                      await db.mealPackageDao.createPackage(
+                        messId: mess.id,
+                        packageName: nameCtrl.text,
+                        priceInPaise: MoneyMath.parseMoneyToPaise(priceCtrl.text),
+                        components: comps,
+                        description: descCtrl.text,
+                      );
+                    } else {
+                      await db.mealPackageDao.updatePackageDetails(
+                        packageId: existing.package.id,
+                        packageName: nameCtrl.text,
+                        components: comps,
+                        description: descCtrl.text,
+                      );
+                    }
+                    if (ctx.mounted) Navigator.of(ctx).pop(true);
+                  } catch (e) {
+                    setState(() => errorText = e.toString());
+                  }
+                },
+                child: const Text('Save Package'),
+              ),
+            ],
+          );
+        },
+      ),
     ),
   );
-  nameCtrl.dispose();
-  descCtrl.dispose();
-  priceCtrl.dispose();
   return saved ?? false;
 }

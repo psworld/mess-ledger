@@ -8,6 +8,7 @@ import 'package:mess_ledger/core/backup/backup_service.dart';
 import 'package:mess_ledger/core/backup/export_service.dart';
 import 'package:mess_ledger/core/database/app_database.dart';
 import 'package:mess_ledger/core/utilities/timezone_helper.dart';
+import 'package:mess_ledger/core/widgets/confirm_dialog.dart';
 import 'package:mess_ledger/features/messes/presentation/mess_controller.dart';
 import 'package:mess_ledger/features/settings/data/preferences_service.dart';
 import 'package:path/path.dart' as p;
@@ -62,65 +63,69 @@ class _BackupScreenState extends State<BackupScreen> {
 
     final res = await showDialog<String?>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => AlertDialog(
-          title: const Text('Local Backup Options'),
-          content: Form(
-            key: formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Encrypt with password (AES-256-GCM)'),
-                  value: usePassword,
-                  onChanged: (v) => setModalState(() => usePassword = v),
-                ),
-                if (usePassword) ...[
-                  const Text(
-                    'Important: Lost backup passwords cannot be recovered by Mess Ledger.',
-                    style: TextStyle(fontWeight: FontWeight.w600),
+      builder: (ctx) => ManagedDialogScope(
+        onDispose: () {
+          passCtrl.dispose();
+          confirmCtrl.dispose();
+        },
+        child: StatefulBuilder(
+          builder: (ctx, setModalState) => AlertDialog(
+            title: const Text('Local Backup Options'),
+            content: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Encrypt with password (AES-256-GCM)'),
+                    value: usePassword,
+                    onChanged: (v) => setModalState(() => usePassword = v),
                   ),
-                  const SizedBox(height: 10),
-                  TextFormField(
-                    controller: passCtrl,
-                    obscureText: true,
-                    decoration: const InputDecoration(labelText: 'Backup Password *'),
-                    validator: (v) => (v == null || v.length < 6)
-                        ? 'Use at least 6 characters'
-                        : null,
-                  ),
-                  const SizedBox(height: 10),
-                  TextFormField(
-                    controller: confirmCtrl,
-                    obscureText: true,
-                    decoration: const InputDecoration(labelText: 'Confirm Password *'),
-                    validator: (v) =>
-                        v != passCtrl.text ? 'Passwords do not match' : null,
-                  ),
+                  if (usePassword) ...[
+                    const Text(
+                      'Important: Lost backup passwords cannot be recovered by Mess Ledger.',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 10),
+                    TextFormField(
+                      controller: passCtrl,
+                      obscureText: true,
+                      decoration: const InputDecoration(labelText: 'Backup Password *'),
+                      validator: (v) => (v == null || v.length < 6)
+                          ? 'Use at least 6 characters'
+                          : null,
+                    ),
+                    const SizedBox(height: 10),
+                    TextFormField(
+                      controller: confirmCtrl,
+                      obscureText: true,
+                      decoration: const InputDecoration(labelText: 'Confirm Password *'),
+                      validator: (v) =>
+                          v != passCtrl.text ? 'Passwords do not match' : null,
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(null),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  if (usePassword && !formKey.currentState!.validate()) return;
+                  Navigator.of(ctx).pop(usePassword ? passCtrl.text : '');
+                },
+                child: const Text('Continue'),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(null),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (usePassword && !formKey.currentState!.validate()) return;
-                Navigator.of(ctx).pop(usePassword ? passCtrl.text : '');
-              },
-              child: const Text('Continue'),
-            ),
-          ],
         ),
       ),
     );
-    passCtrl.dispose();
-    confirmCtrl.dispose();
     return res;
   }
 
@@ -140,64 +145,67 @@ class _BackupScreenState extends State<BackupScreen> {
       final passCtrl = TextEditingController();
       final formKey = GlobalKey<FormState>();
 
-      final confirmed = await showDialog<bool>(
+      final enteredPassword = await showDialog<String>(
         context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Restore Local Backup'),
-          content: SingleChildScrollView(
-            child: Form(
-              key: formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Created: $createdStr'),
-                  Text('Backup v${m.backupVersion} • Schema v${m.dbSchemaVersion}'),
-                  Text('Encrypted: ${m.encrypted ? 'Yes (AES-256-GCM)' : 'No'}'),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Messes: ${m.counts['messes'] ?? 0} • Items: ${m.counts['menu_items'] ?? 0} • Transactions: ${m.counts['consumption_transactions'] ?? 0} • Bills: ${m.counts['bill_reconciliations'] ?? 0}',
-                  ),
-                  const SizedBox(height: 10),
-                  const Text(
-                    'An automatic local safety backup of your current data will be saved before restoring.',
-                  ),
-                  if (m.encrypted) ...[
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: passCtrl,
-                      obscureText: true,
-                      decoration: const InputDecoration(labelText: 'Backup Password *'),
-                      validator: (v) =>
-                          (v == null || v.isEmpty) ? 'Password required' : null,
+        builder: (ctx) => ManagedDialogScope(
+          onDispose: passCtrl.dispose,
+          child: AlertDialog(
+            title: const Text('Restore Local Backup'),
+            content: SingleChildScrollView(
+              child: Form(
+                key: formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Created: $createdStr'),
+                    Text('Backup v${m.backupVersion} • Schema v${m.dbSchemaVersion}'),
+                    Text('Encrypted: ${m.encrypted ? 'Yes (AES-256-GCM)' : 'No'}'),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Messes: ${m.counts['messes'] ?? 0} • Items: ${m.counts['menu_items'] ?? 0} • Transactions: ${m.counts['consumption_transactions'] ?? 0} • Bills: ${m.counts['bill_reconciliations'] ?? 0}',
                     ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'An automatic local safety backup of your current data will be saved before restoring.',
+                    ),
+                    if (m.encrypted) ...[
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: passCtrl,
+                        obscureText: true,
+                        decoration: const InputDecoration(labelText: 'Backup Password *'),
+                        validator: (v) =>
+                            (v == null || v.isEmpty) ? 'Password required' : null,
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(null),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  if (formKey.currentState!.validate()) {
+                    Navigator.of(ctx).pop(passCtrl.text);
+                  }
+                },
+                child: const Text('Restore Now'),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (formKey.currentState!.validate()) Navigator.of(ctx).pop(true);
-              },
-              child: const Text('Restore Now'),
-            ),
-          ],
         ),
       );
 
-      final password = passCtrl.text;
-      passCtrl.dispose();
-      if (confirmed != true || !mounted) return;
+      if (enteredPassword == null || !mounted) return;
 
       final safetyPath = await service.restoreBackup(
         inspected,
-        password: m.encrypted ? password : null,
+        password: m.encrypted ? enteredPassword : null,
       );
       if (!mounted) return;
       await context.read<MessController>().refreshNow();

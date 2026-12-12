@@ -118,7 +118,8 @@ void main() {
     await pumpUntilFound(tester, find.text('Confirm Consumption'));
     expect(find.text('Confirm Consumption'), findsOneWidget);
     await tester.tap(find.text('Save Consumption'));
-    await pumpUntilFound(tester, find.text('Consumption saved to ledger.'));
+    await pumpUntilFound(tester, find.text('Saved 1 entry (₹15) to ledger.'));
+    expect(find.text('Saved 1 entry (₹15) to ledger.'), findsOneWidget);
 
     // Navigate to History tab and verify entry appears.
     await tester.tap(find.text('History').last);

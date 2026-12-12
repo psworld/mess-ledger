@@ -3,6 +3,7 @@ import 'package:mess_ledger/core/database/app_database.dart';
 import 'package:mess_ledger/core/database/tables.dart';
 import 'package:mess_ledger/core/errors/app_exception.dart';
 import 'package:mess_ledger/core/utilities/id_generator.dart';
+import 'package:mess_ledger/core/utilities/timezone_helper.dart';
 
 part 'menu_dao.g.dart';
 
@@ -205,8 +206,13 @@ class MenuDao extends DatabaseAccessor<AppDatabase> with _$MenuDaoMixin {
       throw const ValidationException('Selected category does not belong to this mess.');
     }
 
+    final mess = await db.messDao.getMessById(messId);
+    if (mess == null || mess.isImported) {
+      throw const ValidationException('Mess cannot be edited.');
+    }
     final now = DateTime.now().toUtc().millisecondsSinceEpoch;
-    final effectiveFrom = effectiveFromUtc ?? now;
+    final effectiveFrom =
+        effectiveFromUtc ?? TimezoneHelper.startOfDayUtcMs(now, mess.timezone);
     final itemId = IdGenerator.newId();
     final priceId = IdGenerator.newId();
 

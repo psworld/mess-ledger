@@ -81,7 +81,12 @@ class _MessFormDialogState extends State<_MessFormDialog> {
           notes: _notesCtrl.text,
           creatorLabel: _creatorCtrl.text,
         );
-        if (mounted) Navigator.of(context).pop(created);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Created mess "${created.name}".')),
+          );
+          Navigator.of(context).pop(created);
+        }
       } else {
         var confirmCurrency = false;
         if (existing.currencyCode != _currencyCode &&
@@ -110,7 +115,12 @@ class _MessFormDialogState extends State<_MessFormDialog> {
           creatorLabel: _creatorCtrl.text,
           confirmCurrencyChange: confirmCurrency,
         );
-        if (mounted) Navigator.of(context).pop(existing);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Updated mess "${_nameCtrl.text.trim()}".')),
+          );
+          Navigator.of(context).pop(existing);
+        }
       }
     } catch (e) {
       setState(() => _error = e.toString());
@@ -169,6 +179,7 @@ class _MessFormDialogState extends State<_MessFormDialog> {
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 initialValue: _currencyCode,
+                isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Currency'),
                 items: currencies
                     .map(
@@ -185,6 +196,7 @@ class _MessFormDialogState extends State<_MessFormDialog> {
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 initialValue: _timezone,
+                isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Timezone'),
                 items: timezones
                     .map((tz) => DropdownMenuItem(value: tz, child: Text(tz)))

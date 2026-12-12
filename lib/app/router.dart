@@ -104,6 +104,7 @@ class _MainShellScaffold extends StatelessWidget {
       bottomNavigationBar: NavigationBar(
         selectedIndex: navigationShell.currentIndex,
         onDestinationSelected: (index) {
+          ScaffoldMessenger.maybeOf(context)?.clearSnackBars();
           navigationShell.goBranch(
             index,
             initialLocation: index == navigationShell.currentIndex,

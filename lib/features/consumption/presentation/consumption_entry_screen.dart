@@ -5,9 +5,11 @@ import 'package:mess_ledger/core/database/daos/consumption_dao.dart';
 import 'package:mess_ledger/core/database/daos/meal_package_dao.dart';
 import 'package:mess_ledger/core/database/daos/menu_dao.dart';
 import 'package:mess_ledger/core/database/enums.dart';
+import 'package:mess_ledger/core/formatters/currency_formatter.dart';
 import 'package:mess_ledger/core/utilities/id_generator.dart';
 import 'package:mess_ledger/core/utilities/money_math.dart';
 import 'package:mess_ledger/core/utilities/timezone_helper.dart';
+import 'package:mess_ledger/core/widgets/confirm_dialog.dart';
 import 'package:mess_ledger/core/widgets/currency_text.dart';
 import 'package:mess_ledger/core/widgets/empty_state.dart';
 import 'package:mess_ledger/core/widgets/mess_switcher_bar.dart';
@@ -33,6 +35,7 @@ class _ConsumptionEntryScreenState extends State<ConsumptionEntryScreen> {
   String? _selectedMealSessionId;
   bool _initializedSession = false;
   DateTime _selectedLocalDateTime = DateTime.now();
+  bool _hasCustomDateTime = false;
   bool _saving = false;
 
   Future<_CatalogSnapshot>? _catalogFuture;
@@ -47,29 +50,23 @@ class _ConsumptionEntryScreenState extends State<ConsumptionEntryScreen> {
     super.dispose();
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final controller = context.watch<MessController>();
-    final prefs = context.read<PreferencesService>();
+  void _ensureCatalogSynced(Mess mess, MessController controller) {
     if (!_initializedSession) {
-      _selectedMealSessionId = prefs.defaultMealSessionId;
+      _selectedMealSessionId = context.read<PreferencesService>().defaultMealSessionId;
       _initializedSession = true;
     }
-
-    final mess = controller.selectedMess ?? controller.activeMesses.firstOrNull;
-    if (mess != null) {
-      context.read<ConsumptionCartController>().ensureMess(mess.id);
-      final targetUtcMs = _selectedLocalDateTime.toUtc().millisecondsSinceEpoch;
-      if (_catalogFuture == null ||
-          _loadedMessId != mess.id ||
-          _loadedDataVersion != controller.dataVersion ||
-          (_loadedAtUtcMs - targetUtcMs).abs() > 60000) {
-        _loadedMessId = mess.id;
-        _loadedDataVersion = controller.dataVersion;
-        _loadedAtUtcMs = targetUtcMs;
-        _catalogFuture = _loadCatalog(mess.id, targetUtcMs);
-      }
+    if (!_hasCustomDateTime) {
+      _selectedLocalDateTime = DateTime.now();
+    }
+    final targetUtcMs = _selectedLocalDateTime.toUtc().millisecondsSinceEpoch;
+    if (_catalogFuture == null ||
+        _loadedMessId != mess.id ||
+        _loadedDataVersion != controller.dataVersion ||
+        (_loadedAtUtcMs - targetUtcMs).abs() > 60000) {
+      _loadedMessId = mess.id;
+      _loadedDataVersion = controller.dataVersion;
+      _loadedAtUtcMs = targetUtcMs;
+      _catalogFuture = _loadCatalog(mess.id, targetUtcMs);
     }
   }
 
@@ -77,8 +74,10 @@ class _ConsumptionEntryScreenState extends State<ConsumptionEntryScreen> {
     final db = context.read<AppDatabase>();
     final categories = await db.menuDao.getCategories(messId);
     final items = await db.menuDao.getMenuWithPrices(messId, atUtcMs: atUtcMs);
-    final packages =
-        await db.mealPackageDao.getPackagesWithDetails(messId, atUtcMs: atUtcMs);
+    final packages = await db.mealPackageDao.getPackagesWithDetails(
+      messId,
+      atUtcMs: atUtcMs,
+    );
     final sessions = await db.consumptionDao.getMealSessions();
     return _CatalogSnapshot(
       categories: categories,
@@ -102,6 +101,7 @@ class _ConsumptionEntryScreenState extends State<ConsumptionEntryScreen> {
     );
     if (time == null || !mounted) return;
     setState(() {
+      _hasCustomDateTime = true;
       _selectedLocalDateTime = DateTime(
         date.year,
         date.month,
@@ -115,7 +115,8 @@ class _ConsumptionEntryScreenState extends State<ConsumptionEntryScreen> {
   }
 
   void _reloadPrices() {
-    final mess = context.read<MessController>().selectedMess ??
+    final mess =
+        context.read<MessController>().selectedMess ??
         context.read<MessController>().activeMesses.firstOrNull;
     if (mess == null) return;
     final targetUtcMs = _selectedLocalDateTime.toUtc().millisecondsSinceEpoch;
@@ -136,40 +137,52 @@ class _ConsumptionEntryScreenState extends State<ConsumptionEntryScreen> {
     );
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(sel.itemWithPrice.item.itemName),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: qtyCtrl,
-              decoration: InputDecoration(
-                labelText: 'Quantity (${sel.itemWithPrice.item.defaultUnit})',
-                hintText: 'e.g. 1, 2, 0.5',
-              ),
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      builder: (ctx) => ManagedDialogScope(
+        onDispose: () {
+          qtyCtrl.dispose();
+          priceCtrl.dispose();
+        },
+        child: AlertDialog(
+          title: Text(sel.itemWithPrice.item.itemName),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: qtyCtrl,
+                  decoration: InputDecoration(
+                    labelText: 'Quantity (${sel.itemWithPrice.item.defaultUnit})',
+                    hintText: 'e.g. 1, 2, 0.5',
+                  ),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: priceCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Manual Price Override (optional)',
+                    hintText: 'Leave blank to use menu price',
+                  ),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: priceCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Manual Price Override (optional)',
-                hintText: 'Leave blank to use menu price',
-              ),
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Apply'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Apply'),
-          ),
-        ],
       ),
     );
     if (ok == true && mounted) {
@@ -186,11 +199,10 @@ class _ConsumptionEntryScreenState extends State<ConsumptionEntryScreen> {
           cart.setItemManualPrice(sel.itemWithPrice.item.id, null);
         }
       } catch (e) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('$e')));
       }
     }
-    qtyCtrl.dispose();
-    priceCtrl.dispose();
   }
 
   Future<void> _confirmAndSave(Mess mess, List<MealSession> sessions) async {
@@ -198,6 +210,9 @@ class _ConsumptionEntryScreenState extends State<ConsumptionEntryScreen> {
     if (cart.isEmpty || _saving) return;
 
     final prefs = context.read<PreferencesService>();
+    if (!_hasCustomDateTime) {
+      _selectedLocalDateTime = DateTime.now();
+    }
     final consumedAtUtc = _selectedLocalDateTime.toUtc().millisecondsSinceEpoch;
     final totalPaise = _computeCartTotal(cart);
     final sessionName = sessions
@@ -217,7 +232,8 @@ class _ConsumptionEntryScreenState extends State<ConsumptionEntryScreen> {
           children: [
             Text(
               'Confirm Consumption',
-              style: Theme.of(ctx).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+              style: Theme.of(ctx).textTheme.titleLarge
+                  ?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 6),
             Text(
@@ -265,17 +281,16 @@ class _ConsumptionEntryScreenState extends State<ConsumptionEntryScreen> {
               children: [
                 Text(
                   'TOTAL',
-                  style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                  style: Theme.of(ctx).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 CurrencyText(
                   totalPaise,
                   currencyCode: mess.currencyCode,
                   style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
-                        color: Theme.of(ctx).colorScheme.primary,
-                        fontWeight: FontWeight.w700,
-                      ),
+                    color: Theme.of(ctx).colorScheme.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ],
             ),
@@ -340,8 +355,16 @@ class _ConsumptionEntryScreenState extends State<ConsumptionEntryScreen> {
             .toList(),
       );
 
+      final savedCount = cart.items.length + cart.packages.length;
+      final savedTotalText = CurrencyFormatter.formatPaise(
+        totalPaise,
+        currencyCode: mess.currencyCode,
+      );
       cart.clear();
       _notesCtrl.clear();
+      if (!_hasCustomDateTime) {
+        _selectedLocalDateTime = DateTime.now();
+      }
       if (!mounted) return;
       context.read<MessController>().notifyDataChanged();
       await BudgetNotificationService.checkAndNotifyIfNeeded(
@@ -351,11 +374,16 @@ class _ConsumptionEntryScreenState extends State<ConsumptionEntryScreen> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Consumption saved to ledger.')),
+        SnackBar(
+          content: Text(
+            'Saved $savedCount ${savedCount == 1 ? 'entry' : 'entries'} ($savedTotalText) to ledger.',
+          ),
+        ),
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('$e')));
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -384,7 +412,12 @@ class _ConsumptionEntryScreenState extends State<ConsumptionEntryScreen> {
     final messController = context.watch<MessController>();
     final cart = context.watch<ConsumptionCartController>();
     final prefs = context.watch<PreferencesService>();
-    final mess = messController.selectedMess ?? messController.activeMesses.firstOrNull;
+    final mess =
+        messController.selectedMess ?? messController.activeMesses.firstOrNull;
+    if (mess != null) {
+      cart.syncMessSilent(mess.id);
+      _ensureCatalogSynced(mess, messController);
+    }
     final totalPaise = _computeCartTotal(cart);
 
     return Scaffold(
@@ -393,7 +426,12 @@ class _ConsumptionEntryScreenState extends State<ConsumptionEntryScreen> {
         actions: [
           if (!cart.isEmpty)
             TextButton(
-              onPressed: cart.clear,
+              onPressed: () {
+                cart.clear();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Cleared selected items.')),
+                );
+              },
               child: const Text('Clear'),
             ),
         ],
@@ -423,7 +461,9 @@ class _ConsumptionEntryScreenState extends State<ConsumptionEntryScreen> {
                           icon: const Icon(Icons.schedule, size: 18),
                           label: Text(
                             TimezoneHelper.formatDateTime(
-                              _selectedLocalDateTime.toUtc().millisecondsSinceEpoch,
+                              _selectedLocalDateTime
+                                  .toUtc()
+                                  .millisecondsSinceEpoch,
                               mess.timezone,
                               datePattern: prefs.dateFormat,
                               use24Hour: prefs.use24Hour,
@@ -438,7 +478,8 @@ class _ConsumptionEntryScreenState extends State<ConsumptionEntryScreen> {
                           ButtonSegment(value: true, label: Text('Packages')),
                         ],
                         selected: {_packageMode},
-                        onSelectionChanged: (s) => setState(() => _packageMode = s.first),
+                        onSelectionChanged: (s) =>
+                            setState(() => _packageMode = s.first),
                       ),
                     ],
                   ),
@@ -458,15 +499,18 @@ class _ConsumptionEntryScreenState extends State<ConsumptionEntryScreen> {
                               height: 44,
                               child: ListView(
                                 scrollDirection: Axis.horizontal,
-                                padding: const EdgeInsets.symmetric(horizontal: 16),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                ),
                                 children: [
                                   Padding(
                                     padding: const EdgeInsets.only(right: 6),
                                     child: ChoiceChip(
                                       label: const Text('No Session'),
                                       selected: _selectedMealSessionId == null,
-                                      onSelected: (_) =>
-                                          setState(() => _selectedMealSessionId = null),
+                                      onSelected: (_) => setState(
+                                        () => _selectedMealSessionId = null,
+                                      ),
                                     ),
                                   ),
                                   for (final session in catalog.sessions)
@@ -474,9 +518,12 @@ class _ConsumptionEntryScreenState extends State<ConsumptionEntryScreen> {
                                       padding: const EdgeInsets.only(right: 6),
                                       child: ChoiceChip(
                                         label: Text(session.name),
-                                        selected: _selectedMealSessionId == session.id,
+                                        selected:
+                                            _selectedMealSessionId ==
+                                            session.id,
                                         onSelected: (_) => setState(
-                                          () => _selectedMealSessionId = session.id,
+                                          () => _selectedMealSessionId =
+                                              session.id,
                                         ),
                                       ),
                                     ),
@@ -496,7 +543,8 @@ class _ConsumptionEntryScreenState extends State<ConsumptionEntryScreen> {
                                     ? null
                                     : IconButton(
                                         icon: const Icon(Icons.clear),
-                                        onPressed: () => setState(() => _searchCtrl.clear()),
+                                        onPressed: () =>
+                                            setState(() => _searchCtrl.clear()),
                                       ),
                                 isDense: true,
                               ),
@@ -508,15 +556,18 @@ class _ConsumptionEntryScreenState extends State<ConsumptionEntryScreen> {
                               height: 42,
                               child: ListView(
                                 scrollDirection: Axis.horizontal,
-                                padding: const EdgeInsets.symmetric(horizontal: 16),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                ),
                                 children: [
                                   Padding(
                                     padding: const EdgeInsets.only(right: 6),
                                     child: FilterChip(
                                       label: const Text('All'),
                                       selected: _selectedCategoryId == null,
-                                      onSelected: (_) =>
-                                          setState(() => _selectedCategoryId = null),
+                                      onSelected: (_) => setState(
+                                        () => _selectedCategoryId = null,
+                                      ),
                                     ),
                                   ),
                                   for (final c in catalog.categories)
@@ -527,7 +578,9 @@ class _ConsumptionEntryScreenState extends State<ConsumptionEntryScreen> {
                                         selected: _selectedCategoryId == c.id,
                                         onSelected: (_) => setState(
                                           () => _selectedCategoryId =
-                                              _selectedCategoryId == c.id ? null : c.id,
+                                              _selectedCategoryId == c.id
+                                              ? null
+                                              : c.id,
                                         ),
                                       ),
                                     ),
@@ -536,7 +589,11 @@ class _ConsumptionEntryScreenState extends State<ConsumptionEntryScreen> {
                             ),
                           Expanded(
                             child: _packageMode
-                                ? _buildPackagesList(mess, catalog.packages, cart)
+                                ? _buildPackagesList(
+                                    mess,
+                                    catalog.packages,
+                                    cart,
+                                  )
                                 : _buildItemsList(mess, catalog.items, cart),
                           ),
                           if (!cart.isEmpty)
@@ -547,7 +604,8 @@ class _ConsumptionEntryScreenState extends State<ConsumptionEntryScreen> {
                               notesController: _notesCtrl,
                               saving: _saving,
                               onEditItem: _editQuantityDialog,
-                              onSave: () => _confirmAndSave(mess, catalog.sessions),
+                              onSave: () =>
+                                  _confirmAndSave(mess, catalog.sessions),
                             ),
                         ],
                       );
@@ -595,7 +653,10 @@ class _ConsumptionEntryScreenState extends State<ConsumptionEntryScreen> {
         final pricePaise = entry.currentPrice?.priceInPaise;
 
         return ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 4,
+            vertical: 2,
+          ),
           title: Text(entry.item.itemName),
           subtitle: Text(
             '${entry.category.name} • ${pricePaise != null ? '' : 'No price set • '}per ${entry.item.defaultUnit}',
@@ -609,9 +670,8 @@ class _ConsumptionEntryScreenState extends State<ConsumptionEntryScreen> {
                   child: CurrencyText(
                     pricePaise,
                     currencyCode: mess.currencyCode,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
+                    style: Theme.of(context).textTheme.titleSmall
+                        ?.copyWith(fontWeight: FontWeight.w600),
                   ),
                 ),
               if (qtyMilli > 0) ...[
@@ -628,12 +688,13 @@ class _ConsumptionEntryScreenState extends State<ConsumptionEntryScreen> {
                     if (sel != null) _editQuantityDialog(sel);
                   },
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 4,
+                    ),
                     child: Text(
                       MoneyMath.formatQuantityMilli(qtyMilli),
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleMedium
+                      style: Theme.of(context).textTheme.titleMedium
                           ?.copyWith(fontWeight: FontWeight.w700),
                     ),
                   ),
@@ -670,7 +731,8 @@ class _ConsumptionEntryScreenState extends State<ConsumptionEntryScreen> {
       return EmptyState(
         icon: Icons.inventory_2_outlined,
         title: 'No Meal Packages',
-        message: 'Create meal packages in the Menu tab to record them in one tap.',
+        message:
+            'Create meal packages in the Menu tab to record them in one tap.',
         actionLabel: 'Open Menu',
         onAction: () => context.go('/menu'),
       );
@@ -704,22 +766,21 @@ class _ConsumptionEntryScreenState extends State<ConsumptionEntryScreen> {
                     child: CurrencyText(
                       pricePaise,
                       currencyCode: mess.currencyCode,
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
+                      style: Theme.of(context).textTheme.titleSmall
+                          ?.copyWith(fontWeight: FontWeight.w700),
                     ),
                   ),
                 if (qtyMilli > 0) ...[
                   IconButton(
                     icon: const Icon(Icons.remove_circle_outline),
-                    onPressed: () =>
-                        cart.setPackageQuantity(pkg.package.id, qtyMilli - 1000),
+                    onPressed: () => cart.setPackageQuantity(
+                      pkg.package.id,
+                      qtyMilli - 1000,
+                    ),
                   ),
                   Text(
                     MoneyMath.formatQuantityMilli(qtyMilli),
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
+                    style: Theme.of(context).textTheme.titleMedium
                         ?.copyWith(fontWeight: FontWeight.w700),
                   ),
                 ],
@@ -728,7 +789,9 @@ class _ConsumptionEntryScreenState extends State<ConsumptionEntryScreen> {
                     qtyMilli > 0 ? Icons.add_circle : Icons.add_circle_outline,
                     color: Theme.of(context).colorScheme.primary,
                   ),
-                  onPressed: pricePaise == null ? null : () => cart.addPackage(pkg),
+                  onPressed: pricePaise == null
+                      ? null
+                      : () => cart.addPackage(pkg),
                 ),
               ],
             ),
@@ -778,22 +841,26 @@ class _SelectedSummaryBar extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(right: 6),
                       child: InputChip(
+                        deleteIcon: const Icon(Icons.close, size: 18),
                         label: Text(
                           '${pkg.packageWithDetails.package.packageName} × ${MoneyMath.formatQuantityMilli(pkg.quantityMilli)}',
                         ),
-                        onDeleted: () =>
-                            cart.removePackage(pkg.packageWithDetails.package.id),
+                        onDeleted: () => cart.removePackage(
+                          pkg.packageWithDetails.package.id,
+                        ),
                       ),
                     ),
                   for (final item in cart.items)
                     Padding(
                       padding: const EdgeInsets.only(right: 6),
                       child: InputChip(
+                        deleteIcon: const Icon(Icons.close, size: 18),
                         label: Text(
                           '${item.itemWithPrice.item.itemName} × ${MoneyMath.formatQuantityMilli(item.quantityMilli)}',
                         ),
                         onPressed: () => onEditItem(item),
-                        onDeleted: () => cart.removeItem(item.itemWithPrice.item.id),
+                        onDeleted: () =>
+                            cart.removeItem(item.itemWithPrice.item.id),
                       ),
                     ),
                 ],

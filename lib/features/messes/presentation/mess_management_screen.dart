@@ -110,42 +110,45 @@ class _MessCard extends StatelessWidget {
 
   Future<void> _cloneMess(BuildContext context) async {
     final nameCtrl = TextEditingController(text: '${mess.name} (My Copy)');
-    final confirmed = await showDialog<bool>(
+    final clonedName = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Clone as My Own Mess'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Creates an independent editable local mess with its own identity. Your original imported mess remains untouched.',
+      builder: (ctx) => ManagedDialogScope(
+        onDispose: nameCtrl.dispose,
+        child: AlertDialog(
+          title: const Text('Clone as My Own Mess'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Creates an independent editable local mess with its own identity. Your original imported mess remains untouched.',
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(labelText: 'New Mess Name'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(null),
+              child: const Text('Cancel'),
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: nameCtrl,
-              decoration: const InputDecoration(labelText: 'New Mess Name'),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(nameCtrl.text),
+              child: const Text('Clone Mess'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Clone Mess'),
-          ),
-        ],
       ),
     );
-    if (confirmed == true && context.mounted) {
+    if (clonedName != null && context.mounted) {
       try {
-        await context.read<MessController>().cloneImportedMess(mess.id, nameCtrl.text);
+        await context.read<MessController>().cloneImportedMess(mess.id, clonedName);
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Cloned "${nameCtrl.text.trim()}" as editable mess.')),
+            SnackBar(content: Text('Cloned "${clonedName.trim()}" as editable mess.')),
           );
         }
       } catch (e) {
@@ -156,7 +159,6 @@ class _MessCard extends StatelessWidget {
         }
       }
     }
-    nameCtrl.dispose();
   }
 
   Future<void> _handleDelete(BuildContext context) async {
@@ -184,6 +186,11 @@ class _MessCard extends StatelessWidget {
                 onPressed: () async {
                   Navigator.of(ctx).pop();
                   await context.read<MessController>().setArchived(mess.id, true);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Archived "${mess.name}".')),
+                    );
+                  }
                 },
                 child: const Text('Archive Mess'),
               ),
@@ -202,6 +209,11 @@ class _MessCard extends StatelessWidget {
     );
     if (ok && context.mounted) {
       await context.read<MessController>().deleteMessIfEmpty(mess.id);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Deleted "${mess.name}".')),
+        );
+      }
     }
   }
 
@@ -284,7 +296,21 @@ class _MessCard extends StatelessWidget {
                     label: const Text('Clone as My Own Mess'),
                   ),
                 OutlinedButton.icon(
-                  onPressed: () => controller.setArchived(mess.id, !mess.isArchived),
+                  onPressed: () async {
+                    final nextArchived = !mess.isArchived;
+                    await controller.setArchived(mess.id, nextArchived);
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            nextArchived
+                                ? 'Archived "${mess.name}".'
+                                : 'Restored "${mess.name}".',
+                          ),
+                        ),
+                      );
+                    }
+                  },
                   icon: Icon(
                     mess.isArchived ? Icons.unarchive_outlined : Icons.archive_outlined,
                     size: 18,

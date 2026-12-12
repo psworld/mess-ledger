@@ -3,6 +3,7 @@ import 'package:mess_ledger/core/database/app_database.dart';
 import 'package:mess_ledger/core/database/daos/reconciliation_dao.dart';
 import 'package:mess_ledger/core/utilities/money_math.dart';
 import 'package:mess_ledger/core/utilities/timezone_helper.dart';
+import 'package:mess_ledger/core/widgets/confirm_dialog.dart';
 import 'package:mess_ledger/core/widgets/currency_text.dart';
 import 'package:mess_ledger/core/widgets/empty_state.dart';
 import 'package:mess_ledger/core/widgets/mess_switcher_bar.dart';
@@ -61,9 +62,14 @@ class _ReconciliationScreenState extends State<ReconciliationScreen> {
 
     final saved = await showDialog<bool>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => AlertDialog(
-          title: Text('Add Mess Bill (${mess.name})'),
+      builder: (ctx) => ManagedDialogScope(
+        onDispose: () {
+          amountCtrl.dispose();
+          notesCtrl.dispose();
+        },
+        child: StatefulBuilder(
+          builder: (ctx, setState) => AlertDialog(
+            title: Text('Add Mess Bill (${mess.name})'),
           content: SingleChildScrollView(
             child: Form(
               key: formKey,
@@ -165,11 +171,17 @@ class _ReconciliationScreenState extends State<ReconciliationScreen> {
             ),
           ],
         ),
+        ),
       ),
     );
-    amountCtrl.dispose();
-    notesCtrl.dispose();
-    if (saved == true) _refresh();
+    if (saved == true) {
+      _refresh();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Mess bill saved and reconciled.')),
+        );
+      }
+    }
   }
 
   Future<void> _recordPaymentDialog(Mess mess, {BillReconciliation? bill}) async {
@@ -181,9 +193,14 @@ class _ReconciliationScreenState extends State<ReconciliationScreen> {
 
     final saved = await showDialog<bool>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => AlertDialog(
-          title: const Text('Record Mess Payment'),
+      builder: (ctx) => ManagedDialogScope(
+        onDispose: () {
+          amountCtrl.dispose();
+          refCtrl.dispose();
+        },
+        child: StatefulBuilder(
+          builder: (ctx, setState) => AlertDialog(
+            title: const Text('Record Mess Payment'),
           content: SingleChildScrollView(
             child: Form(
               key: formKey,
@@ -212,6 +229,7 @@ class _ReconciliationScreenState extends State<ReconciliationScreen> {
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
                     initialValue: method,
+                    isExpanded: true,
                     decoration: const InputDecoration(labelText: 'Payment Method'),
                     items: const ['UPI', 'Cash', 'Bank Transfer', 'Card', 'Other']
                         .map((m) => DropdownMenuItem(value: m, child: Text(m)))
@@ -275,11 +293,17 @@ class _ReconciliationScreenState extends State<ReconciliationScreen> {
             ),
           ],
         ),
+        ),
       ),
     );
-    amountCtrl.dispose();
-    refCtrl.dispose();
-    if (saved == true) _refresh();
+    if (saved == true) {
+      _refresh();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Payment recorded.')),
+        );
+      }
+    }
   }
 
   Future<void> _showUnderlyingTransactions(Mess mess, BillReconciliation recon) async {
@@ -303,10 +327,15 @@ class _ReconciliationScreenState extends State<ReconciliationScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Period Entries (${txs.length})',
-                    style: Theme.of(ctx).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                  Expanded(
+                    child: Text(
+                      'Period Entries (${txs.length})',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(ctx).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                    ),
                   ),
+                  const SizedBox(width: 8),
                   CurrencyText(
                     txs.fold<int>(0, (s, t) => s + t.totalPricePaise),
                     currencyCode: mess.currencyCode,
@@ -439,6 +468,13 @@ class _ReconciliationScreenState extends State<ReconciliationScreen> {
                                       .reconciliationDao
                                       .refreshRecordedAmount(item.reconciliation.id);
                                   _refresh();
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('Recalculated from current ledger.'),
+                                      ),
+                                    );
+                                  }
                                 },
                               ),
                             ),
