@@ -1,0 +1,7 @@
+Initial v1.0.0 release of Mess Ledger:
+- 100% offline personal mess consumption & expenditure ledger
+- Multiple mess support with pre-installed Pyar Chand Mess sample menu
+- Individual item pricing & fixed-price meal packages with price history
+- Server-free .messmenu & QR menu sharing with revision previews
+- History filtering & grouping, analytics, bill reconciliation, and budgets
+- Encrypted .messledger local backups, CSV exports, and monthly PDF reports

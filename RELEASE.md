@@ -44,3 +44,23 @@ Signing secrets are excluded from Git (`*.jks`, `*.keystore`, `android/key.prope
 - [x] Privacy Policy & Data Safety documentation prepared
 - [x] Capture phone store listing screenshots (`store_assets/screenshots/`), `512×512` icon (`store_assets/icon_512x512.png`), `1024×500` feature graphic (`store_assets/feature_graphic_1024x500.png`), HTML Privacy Policy (`docs/privacy.html`), and Play Console submission guide (`store_assets/PLAY_STORE_LISTING.md`)
 - [ ] Host `docs/privacy.html` at a public HTTPS URL and complete manual Play Console account submission / closed testing track upload (`build/app/outputs/bundle/release/app-release.aab`)
+
+## 5. Free (\$0) Distribution via GitHub Releases, Obtainium, and F-Droid / IzzyOnDroid
+
+1. **Create an empty GitHub repository** (for example `https://github.com/<your-username>/mess-ledger`) with MIT [LICENSE](LICENSE) and [fastlane/metadata/android/en-US/](fastlane/metadata/android/en-US/) already included.
+2. **Push commits and tag `v1.0.0`**:
+   ```powershell
+   git remote add origin https://github.com/<your-username>/mess-ledger.git
+   git push -u origin main
+   git push origin v1.0.0
+   ```
+3. **Create a GitHub Release for tag `v1.0.0`** and attach the files in `release_artifacts/v1.0.0/`:
+   - `mess-ledger-v1.0.0-arm64-v8a.apk` (recommended smaller download for modern phones)
+   - `mess-ledger-v1.0.0-armeabi-v7a.apk` (32-bit Android phones)
+   - `mess-ledger-v1.0.0-universal.apk` (works on any Android ABI)
+   - `mess-ledger-v1.0.0-x86_64.apk` (emulators / x86_64 devices)
+   - `SHA256SUMS.txt` (SHA-256 checksums for verification)
+4. **Enable GitHub Pages (optional, \$0):** In repository **Settings → Pages**, deploy from `main` branch `/docs` folder to host [docs/privacy.html](docs/privacy.html) at an HTTPS URL.
+5. **Updates & Store Discovery (\$0):**
+   - Users can add your GitHub repository URL to **Obtainium** to receive automatic updates from GitHub Releases.
+   - Because [LICENSE](LICENSE) and [fastlane/metadata/android/en-US/](fastlane/metadata/android/en-US/) are ready, you can also submit your repository URL to **IzzyOnDroid** or **F-Droid** for free open-source store distribution.

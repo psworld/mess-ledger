@@ -52,3 +52,7 @@ app.*.map.json
 *.keystore
 android/key.properties
 
+# Local release upload bundle directory
+release_artifacts/
+
+

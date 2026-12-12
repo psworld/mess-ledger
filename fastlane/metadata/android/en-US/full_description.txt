@@ -1,0 +1,15 @@
+Mess Ledger is a 100% offline personal mess consumption and expenditure ledger built for hostel students. Track meals across one or more campus messes, verify monthly mess bills, and share menus with hostelmates—without servers, accounts, or ads.
+
+KEY FEATURES
+* Multiple Mess Management: Maintain independent menus, price histories, meal packages, budgets, and transactions per mess, plus an All Messes combined dashboard.
+* Pre-Installed & Custom Menus: Browse items comfortably by category, view historical prices, configure unit prices, and define fixed-price thali/combo packages without double-charging components.
+* Fast One-Handed Meal Logging: Record multiple individual items or packages in seconds with accurate local timezone timestamps and optional meal sessions.
+* Immutable Financial Ledger: Filter, sort, and group transaction history by date, week, month, mess, category, item, package, or meal session. Correct or void entries with an auditable trail.
+* Analytics & Budgets: View monthly expenditure reports, daily trend charts, item/category/package breakdowns, zero-vs-missing day tracking, and optional monthly budget alerts.
+* Mess Bill Reconciliation: Compare mess-demanded bills against your recorded consumption totals and track payments separately from expenditure.
+* Server-Free Menu Sharing (.messmenu & QR): One student creates or updates a menu and shares a validated .messmenu file or QR code locally via Sharesheet or Bluetooth. Personal consumption records are never shared.
+* Encrypted Local Backups & Reports: Save complete .messledger backups (optionally AES-256-GCM password encrypted), CSV exports, and monthly PDF summaries strictly locally.
+
+STRICTLY OFFLINE PRIVACY
+* Zero servers, zero cloud sync, zero logins, zero ads, and zero trackers.
+* Release builds require no INTERNET permission.

@@ -1,0 +1,1 @@
+Offline hostel mess meal & bill tracker with local backups and menu sharing.
