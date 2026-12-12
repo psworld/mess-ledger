@@ -28,13 +28,11 @@
 - [PRIVACY_POLICY.md](PRIVACY_POLICY.md) — Offline-only privacy policy
 - [CHANGELOG.md](CHANGELOG.md) — Version history
 
-## Free Android Installation & GitHub Distribution
+## Download & Install (Android)
 
-Mess Ledger is distributed completely free with zero servers or ads via **GitHub Releases** (plus compatible with **Obtainium**, **F-Droid**, and **IzzyOnDroid** via `fastlane/metadata/android/en-US/`).
-
-1. Push to GitHub and enable **Settings → Pages → Deploy from `main` (`/docs`)** so [docs/privacy.html](docs/privacy.html) is served over HTTPS.
-2. Create a GitHub Release tagged `v1.0.0` and upload the signed APKs and `SHA256SUMS.txt` generated into `release_artifacts/v1.0.0/`.
-3. Share the GitHub Releases page link with students directly, or via [Obtainium](https://obtainium.imranr.dev/) for automatic update checks.
+- **One-Tap Smart Download (Recommended):** Open **[https://psworld.github.io/mess-ledger/](https://psworld.github.io/mess-ledger/)** on your phone — it automatically detects your Android architecture and gives you one download button (with fallback to all APKs).
+- **Direct GitHub Releases:** Browse APKs and `SHA256SUMS.txt` on **[Releases](https://github.com/psworld/mess-ledger/releases/latest)**.
+- **Automatic Updates via Obtainium:** Install [Obtainium](https://obtainium.imranr.dev/), tap **Add App (+)**, and paste `https://github.com/psworld/mess-ledger`.
 
 ## Development Setup
 

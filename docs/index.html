@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Download Mess Ledger — Offline Hostel Mess Tracker</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --accent: #0f766e;
+      --accent-hover: #0d9488;
+      --accent-soft: rgba(15, 118, 110, 0.12);
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120;
+        --card: #111827;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --border: #1e293b;
+        --accent-soft: rgba(20, 184, 166, 0.15);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    main {
+      max-width: 680px;
+      margin: 1.5rem auto;
+      padding: 1.5rem;
+    }
+    .hero {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 1.75rem;
+      text-align: center;
+    }
+    .app-icon {
+      width: 84px;
+      height: 84px;
+      border-radius: 20px;
+      background: var(--accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 0.9rem;
+    }
+    h1 {
+      margin: 0 0 0.35rem;
+      font-size: 1.75rem;
+    }
+    .subtitle {
+      margin: 0 auto 1.25rem;
+      color: var(--muted);
+      max-width: 48ch;
+      font-size: 0.98rem;
+    }
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      justify-content: center;
+      margin-bottom: 1.4rem;
+    }
+    .pill {
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 0.3rem 0.7rem;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: #14b8a6;
+    }
+    @media (prefers-color-scheme: light) {
+      .pill { color: var(--accent); }
+    }
+    .btn-primary {
+      display: block;
+      width: 100%;
+      padding: 0.95rem 1.25rem;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #ffffff;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 1.05rem;
+      transition: background 0.15s ease;
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .detect-note {
+      margin-top: 0.65rem;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.25rem;
+      margin-top: 1rem;
+    }
+    .card h2 {
+      margin: 0 0 0.6rem;
+      font-size: 1.05rem;
+    }
+    ol, ul {
+      margin: 0.4rem 0 0;
+      padding-left: 1.25rem;
+    }
+    li { margin-bottom: 0.35rem; }
+    details summary {
+      cursor: pointer;
+      font-weight: 600;
+      list-style-position: inside;
+    }
+    .variant-list {
+      margin-top: 0.85rem;
+      display: grid;
+      gap: 0.55rem;
+    }
+    .variant-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.65rem 0.8rem;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      text-decoration: none;
+      color: inherit;
+    }
+    .variant-item:hover { border-color: var(--accent); }
+    .variant-meta {
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+    .badge {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--accent);
+      white-space: nowrap;
+    }
+    footer {
+      text-align: center;
+      margin-top: 1.5rem;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+    footer a { color: inherit; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.88em;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="hero">
+      <div class="app-icon" aria-hidden="true">
+        <svg viewBox="0 0 108 108" width="64" height="64">
+          <path fill="#FFFFFF" d="M32,24h36l10,10v50c0,2.2 -1.8,4 -4,4H32c-2.2,0 -4,-1.8 -4,-4V28C28,25.8 29.8,24 32,24z"/>
+          <path fill="#CCFBF1" d="M68,24v10h10z"/>
+          <path fill="#0F766E" d="M38,44h28v4H38zM38,54h28v4H38zM38,64h18v4H38z"/>
+          <path fill="#0D9488" d="M56,69l5,5 11,-11 -3,-3 -8,8 -2,-2z"/>
+        </svg>
+      </div>
+      <h1>Mess Ledger</h1>
+      <p class="subtitle">
+        100% offline Android mess consumption tracker, menu sharer, and monthly bill verifier for hostel students.
+      </p>
+      <div class="pill-row">
+        <span class="pill">100% Offline</span>
+        <span class="pill">Zero Ads</span>
+        <span class="pill">No Accounts</span>
+        <span class="pill">.messmenu Sharing</span>
+      </div>
+
+      <a id="primary-btn" class="btn-primary" href="https://github.com/psworld/mess-ledger/releases/download/v1.0.0/mess-ledger-v1.0.0-universal.apk">
+        Download Mess Ledger (APK)
+      </a>
+      <p id="detect-note" class="detect-note">
+        Checking your device compatibility…
+      </p>
+    </section>
+
+    <section class="card">
+      <h2>How to Install on Android</h2>
+      <ol>
+        <li>Tap the <strong>Download Mess Ledger</strong> button above.</li>
+        <li>Open the downloaded <code>.apk</code> file from your browser or <strong>Files</strong> app.</li>
+        <li>If prompted, tap <strong>Settings → Allow from this source</strong>, then tap <strong>Install</strong>.</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <h2>Automatic Updates via Obtainium (Optional)</h2>
+      <p style="margin: 0 0 0.5rem;">
+        Want automatic update alerts when new versions drop? Install <a href="https://obtainium.imranr.dev/">Obtainium</a>, tap <strong>Add App (+)</strong>, and paste:
+      </p>
+      <p style="margin: 0;"><code>https://github.com/psworld/mess-ledger</code></p>
+    </section>
+
+    <section class="card">
+      <details>
+        <summary>Choose Another APK Version Manually &amp; Verify Checksums</summary>
+        <div id="variant-list" class="variant-list">
+          <a class="variant-item" href="https://github.com/psworld/mess-ledger/releases/download/v1.0.0/mess-ledger-v1.0.0-arm64-v8a.apk">
+            <div>
+              <strong>Modern Android Phones (64-bit ARM)</strong>
+              <div class="variant-meta">arm64-v8a • Smaller download (~30 MB)</div>
+            </div>
+            <span class="badge">Download</span>
+          </a>
+          <a class="variant-item" href="https://github.com/psworld/mess-ledger/releases/download/v1.0.0/mess-ledger-v1.0.0-armeabi-v7a.apk">
+            <div>
+              <strong>Older Phones (32-bit ARM)</strong>
+              <div class="variant-meta">armeabi-v7a • Smaller download (~27 MB)</div>
+            </div>
+            <span class="badge">Download</span>
+          </a>
+          <a class="variant-item" href="https://github.com/psworld/mess-ledger/releases/download/v1.0.0/mess-ledger-v1.0.0-universal.apk">
+            <div>
+              <strong>Universal APK (Works on All Devices)</strong>
+              <div class="variant-meta">All architectures • Largest download (~83 MB)</div>
+            </div>
+            <span class="badge">Download</span>
+          </a>
+          <a class="variant-item" href="https://github.com/psworld/mess-ledger/releases/download/v1.0.0/mess-ledger-v1.0.0-x86_64.apk">
+            <div>
+              <strong>Android Emulators / Chromebooks (x86_64)</strong>
+              <div class="variant-meta">x86_64 • ~32 MB</div>
+            </div>
+            <span class="badge">Download</span>
+          </a>
+        </div>
+        <p class="detect-note" style="margin-top: 0.75rem;">
+          SHA-256 checksums and full release notes are on <a id="release-link" href="https://github.com/psworld/mess-ledger/releases/latest">GitHub Releases</a>.
+        </p>
+      </details>
+    </section>
+
+    <footer>
+      <a href="./privacy.html">Privacy Policy</a> •
+      <a href="https://github.com/psworld/mess-ledger">Source Code (MIT License)</a>
+    </footer>
+  </main>
+
+  <script>
+    (async function () {
+      const btn = document.getElementById('primary-btn');
+      const note = document.getElementById('detect-note');
+      const list = document.getElementById('variant-list');
+      const relLink = document.getElementById('release-link');
+
+      const fallbackTag = 'v1.0.0';
+      let releaseTag = fallbackTag;
+      let assets = {
+        'arm64-v8a': {
+          url: 'https://github.com/psworld/mess-ledger/releases/download/v1.0.0/mess-ledger-v1.0.0-arm64-v8a.apk',
+          mb: '30.2 MB'
+        },
+        'armeabi-v7a': {
+          url: 'https://github.com/psworld/mess-ledger/releases/download/v1.0.0/mess-ledger-v1.0.0-armeabi-v7a.apk',
+          mb: '27.1 MB'
+        },
+        'universal': {
+          url: 'https://github.com/psworld/mess-ledger/releases/download/v1.0.0/mess-ledger-v1.0.0-universal.apk',
+          mb: '83.5 MB'
+        },
+        'x86_64': {
+          url: 'https://github.com/psworld/mess-ledger/releases/download/v1.0.0/mess-ledger-v1.0.0-x86_64.apk',
+          mb: '32.5 MB'
+        }
+      };
+
+      // Fetch latest GitHub Release automatically so future releases need zero HTML updates.
+      try {
+        const res = await fetch('https://api.github.com/repos/psworld/mess-ledger/releases/latest', {
+          headers: { Accept: 'application/vnd.github+json' }
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.tag_name && Array.isArray(data.assets)) {
+            releaseTag = data.tag_name;
+            if (data.html_url) relLink.href = data.html_url;
+            for (const a of data.assets) {
+              const mb = (a.size / (1024 * 1024)).toFixed(1) + ' MB';
+              if (a.name.includes('arm64-v8a.apk')) assets['arm64-v8a'] = { url: a.browser_download_url, mb };
+              else if (a.name.includes('armeabi-v7a.apk')) assets['armeabi-v7a'] = { url: a.browser_download_url, mb };
+              else if (a.name.includes('universal.apk')) assets['universal'] = { url: a.browser_download_url, mb };
+              else if (a.name.includes('x86_64.apk')) assets['x86_64'] = { url: a.browser_download_url, mb };
+            }
+          }
+        }
+      } catch (_) {}
+
+      // Update manual list URLs & sizes if latest release differed from v1.0.0.
+      const items = list.querySelectorAll('a.variant-item');
+      const keys = ['arm64-v8a', 'armeabi-v7a', 'universal', 'x86_64'];
+      items.forEach((el, i) => {
+        const info = assets[keys[i]];
+        if (info) {
+          el.href = info.url;
+          const badge = el.querySelector('.badge');
+          if (badge) badge.textContent = info.mb;
+        }
+      });
+
+      // Detect Android ABI using Client Hints (Chrome/Edge Android) + safe UA fallback.
+      let abi = 'universal';
+      let reason = `Universal APK (${assets.universal.mb}) — guaranteed to work on any Android device.`;
+
+      const ua = navigator.userAgent || '';
+      const isAndroid = /Android/i.test(ua);
+
+      if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
+        try {
+          const hints = await navigator.userAgentData.getHighEntropyValues(['architecture', 'bitness', 'platform']);
+          const arch = (hints.architecture || '').toLowerCase();
+          const bitness = String(hints.bitness || '');
+          if (arch === 'arm' && bitness === '64') {
+            abi = 'arm64-v8a';
+            reason = `Recommended automatically for your 64-bit Android phone (${assets['arm64-v8a'].mb}).`;
+          } else if (arch === 'arm' && bitness === '32') {
+            abi = 'armeabi-v7a';
+            reason = `Recommended automatically for your 32-bit Android phone (${assets['armeabi-v7a'].mb}).`;
+          } else if (arch === 'x86' && bitness === '64') {
+            abi = 'x86_64';
+            reason = `Recommended for x86_64 Android/emulator (${assets['x86_64'].mb}).`;
+          }
+        } catch (_) {}
+      } else if (isAndroid && /\b(arm64|aarch64)\b/i.test(ua)) {
+        abi = 'arm64-v8a';
+        reason = `Recommended for your 64-bit Android phone (${assets['arm64-v8a'].mb}).`;
+      } else if (isAndroid && /\bx86_64\b/i.test(ua)) {
+        abi = 'x86_64';
+        reason = `Recommended for x86_64 Android (${assets['x86_64'].mb}).`;
+      }
+
+      if (!isAndroid) {
+        abi = 'arm64-v8a';
+        reason = `Opening on desktop/non-Android — selected the standard modern phone version (${assets['arm64-v8a'].mb}). For older phones use Universal below.`;
+      }
+
+      btn.href = assets[abi].url;
+      btn.textContent = `Download Mess Ledger ${releaseTag} (${assets[abi].mb})`;
+      note.textContent = reason;
+    })();
+  </script>
+</body>
+</html>
